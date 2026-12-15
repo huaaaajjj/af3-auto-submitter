@@ -1,0 +1,114 @@
+# 文件、数据与验证
+
+[返回 README](../README.md) · [图文使用指南](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/) · [版本记录](https://github.com/huaaaajjj/af3-auto-submitter/releases)
+
+本文记录 [v5.0.15 脚本](../af3-auto-submitter.user.js) 的文件格式、匹配规则和本地限制。下文的容量和计数上限由脚本执行。官网会单独校验上传内容和账号额度。
+
+## 批次文件
+
+脚本以 UTF-8 读取 FASTA，忽略空行，去除序列行内空白，校验 20 种标准氨基酸的 ASCII 字母后转大写。每个标题下的每个非空序列行各自生成一条 `proteinChain`，`count` 为 `1`。每链最多 2700 个残基，一个任务合计最多 3000 个。遇到非法记录会报告行号并停止生成。
+
+| 文件 | 内容与用途 |
+| --- | --- |
+| `<文件名>_part001.fasta` | 最多 30 个任务。保留原始标题，每条链独占一行 |
+| `<文件名>_part001.json` | 官网任务数组，`dialect` 为 `alphafoldserver`，`version` 为 `1`，`modelSeeds` 为空数组 |
+| `manifest.json` | 来源、文件校验值、原始标题、实际任务名、链长、导入尝试、账号和预测状态 |
+| `results/` | 生成批次时创建的空目录。请自行放入官网下载的结果 ZIP |
+
+实际任务名由原标题生成。脚本合并连续空白，将不支持的字符替换为下划线，长度限制为 100 个字符。同一输入内重名时加序号。官网搜索请使用实际任务名。单个输入文件、每个分批文件和清单各自最多 50 MiB，一次最多 10,000 批。
+
+### 进度记录
+
+清单格式为 `af3-fasta-batches`，格式版本为 `1`。新清单使用 `settings.sequenceFormat` 值 `protein-lines`。较早版本保存的分链结果从原 JSON 读取，避免把旧 FASTA 的换行重新解析为多条链。
+
+| 字段 | 说明 |
+| --- | --- |
+| `generationComplete` | 本地分批输入已全部写入 |
+| `revision` | 每次保存清单前校验磁盘版本，发现其他页面已修改时停止写入 |
+| `batches[].attempts[]` | 每次导入的账号、时间、阶段、保存标记和结果。`saveClickedAt` 在点击保存前写入，核实结果要看历史和确认记录 |
+| `batches[].jobs[]` | `header` 为原标题，`name` 为实际任务名。每项还包含链长、任务 ID、导入与预测状态，以及各阶段时间 |
+| `batches[].accountHistory[]` | 其他账号的历史记录。`batches[]` 主记录保存该批最近使用的账号，摘要按主记录计数 |
+| `lastHistoryCheck` | 最近核对的账号、时间、筛选范围和匹配情况 |
+| `importComplete` | 所有任务都已核实导入 |
+| `predictionComplete` | 所有任务都已核实完成 |
+| `predictionFinished` | 所有任务均已完成或失败 |
+
+`importedAt`、`submittedAt`、`completedAt` 分别对应导入、提交和完成。含 `accountHistory` 的目录请用 v5.0.13 或更新版本打开。恢复时校验清单和分批文件。当前页面关闭后需要重新选择目录并授权。请避免在多个页面或浏览器中同时处理同一目录。
+
+## 历史核对与结果选择
+
+- **核对范围**　清空 `Search History`。核对保留当前有效状态并排除 `Examples`，当没有有效选择时使用所有可用的非示例状态。读取历史和按日期查找时会将官网每页数量设为 100，结束后保留此设置。扫描期间改账号、排序、筛选或页大小可能中止操作。
+- **同名任务**　脚本结合导入账号、已保存的任务 ID 和本次草稿保存证据核对历史。缺少可靠依据时保留待核对状态。没有脚本导入记录的同名任务需要在官网自行核对。
+- **提交确认**　每次仅点击一次官网提交按钮。脚本等待新的 `Job successfully launched.` 通知，最多等待 60 秒。草稿还要等目标行移出列表。成功后列表未刷新时保留成功计数并停止。页面重载会清空本页锁定，请先核对历史。
+- **日期查找**　按官网 `Modified` 日期筛选，包含起止两天。日期无法识别的行不进入结果。脚本确认按修改时间从新到旧排列时，可在越过起始日期后结束扫描。其他排序需要遍历全部分页。
+- **批次选择**　按打开的清单、当前账号、已确认导入的任务名和 ID 关联查找结果。同一天可包含多个批次，同一批次也可能分布在多天。批号来自 `batches[].index`。
+- **官网勾选**　应用选择会先清空官网原勾选，再核对目标身份和数量。无法取得唯一 ID 时，脚本需跨页排查同名且修改时间相同的行。若中途停止或出错，可能只勾选了部分任务。逐个下载队列仅在当前页面有效。
+
+## ZIP 与 CSV
+
+### 清单关联和排序
+
+脚本递归扫描所选目录。预览只显示前 60 个目录或 ZIP 路径，超出部分仍计入总数。确认读取后，脚本在本地解析 ZIP 内的任务请求、汇总置信度和可用的详细数据 JSON。
+
+1. 优先读取所选目录自己的有效 `manifest.json`。如果没有清单，而且所选目录位于本页已打开批次的 `results/` 中（含该目录本身），则只读使用原批次清单。独立文件夹不借用无关清单。
+2. 优先将请求里的任务名与清单中的 `name` 精确匹配。没有精确匹配时，移除结果内部任务目录名末尾的 `_数字`，将目录名与原始标题分别转小写并去掉非英文字母、非数字字符。只能接受唯一候选。
+3. 同一 `job` 在不同 ZIP 中有互相冲突的任务名、序列或链数，或有多个匹配候选时，脚本停止生成报告。不同子目录中的同名 ZIP 可由相对路径 `source_zip` 区分。
+4. 汇总表先按清单顺序列出匹配任务，随后按 `job` 排列其余结果。无清单时按 `job` 排序。`in_fasta` 的 `yes` / `no` 只表示本地清单匹配情况，无清单时留空。提取操作不会修改预测记录。
+
+### 怎样读表
+
+| 文件 | 位置与内容 |
+| --- | --- |
+| `all_scores.csv` | 所选目录根。每个 `job` 取 `ranking_score` 最高的模型，分数相同保留先读到的模型 |
+| `all_scores_all_models.csv` | 所选目录根。按任务和模型编号排列全部记录，保留重复模型和来源路径 |
+| `all_scores_missing.csv` | 所选目录根。列出未匹配的清单任务。无清单或无缺失时都只有表头 |
+| `*_scores_best.csv` | 对应 ZIP 旁。包内各任务的最佳模型，按分数降序 |
+| `*_scores_pairs.csv` | 对应 ZIP 旁。各模型的有向链对指标，排除同一条链与自身的组合 |
+
+| 字段 | 来源与解释 |
+| --- | --- |
+| `iptm`、`ptm`、`ranking_score`、`fraction_disordered`、`has_clash` | 官网结果 JSON 中的模型级字段 |
+| `chain_iptm_*`、`chain_ptm_*` | 按链 ID 展开的每链字段 |
+| `pair_iptm_*`、`pair_pae_min_*` | 按链对展开的非对角项。`interface_iptm` 只取第 1、2 条链的 `[0][1]` 项 |
+| `n_tokens`、`n_atoms`、`plddt_mean`、`plddt_min`、`pae_inter_min`、`pae_inter_mean` | 详细数据中的 token 数、原子数、原子 pLDDT 及跨链 token PAE 统计。缺详细数据时留空 |
+| `long_peptide`、`short_peptide`、`receptor_len`、`peptide`、`peptide_len` | 按请求中的前两条序列取值，不按长度重排，字段名不代表已判定生物学角色 |
+
+CSV 使用带 BOM 的 UTF-8 和 CRLF 换行。缺失值留空。文本中的逗号、引号和换行会转义。可能被电子表格当作公式的文本前会加单引号。原始序列可能出现在报告中，分享前请检查内容。
+
+### 支持范围与上限
+
+目录读写需要 File System Access 和 Web Locks。解压 DEFLATE 条目时，脚本在内存中补上 gzip 头尾，通过浏览器的 `DecompressionStream('gzip')` 同时解压和校验 CRC。仅支持普通单卷、非 ZIP64、未加密的 stored 或 deflate ZIP。
+
+| 检查项 | 每次提取的上限 |
+| --- | --- |
+| 目录扫描 | 1,000 个目录、100,000 个条目、32 层子目录、1,000 个 ZIP |
+| 单个 ZIP | 小于 4 GiB，中央目录最多 32 MiB |
+| 读取的 JSON | 单个文件及其压缩数据各最多 128 MiB，每个 ZIP 内相关 JSON 解压后合计最多 2 GiB |
+| 记录与输出 | 100,000 条模型记录、1,000,000 条有向链对记录，全部 CSV 合计最多 128 MiB |
+
+脚本只校验读取条目的长度和 CRC，未读取的 CIF、MSA 等文件不在校验范围内。所有输入解析成功后才请求写入确认。文件逐个保存，中途停止或写入失败时，已经完成的 CSV 会保留。
+
+## 本地验证与发布
+
+安装和测试以 `af3-auto-submitter.user.js` 为准。`af3-auto-submitter.meta.js` 仅含更新元数据。`af3-auto-submitter.js` 和 `af3-auto-submitter.dev.user.js` 是内容相同的旧地址兼容副本。正式更新由本仓库 `main` 分支提供，发布时使用对应的版本标签和 [GitHub Release](https://github.com/huaaaajjj/af3-auto-submitter/releases)。
+
+在仓库根目录执行以下命令检查语法、发行文件、指标计算和改动格式。
+
+```sh
+node --check af3-auto-submitter.user.js
+python -I -X utf8 test_release.py
+node test_score_core.mjs
+git diff --check
+```
+
+完整浏览器回归使用本地模拟页面和隔离的浏览器配置，不需要官网账号或预测额度。需要 Edge、Chrome 或 Chromium，可用 `AF_TEST_BROWSER` 指定浏览器可执行文件。部分场景包含真实超时等待，整套测试需要数分钟。
+
+```sh
+python -I -X utf8 test_submission.py
+python -I -X utf8 test_download.py
+python -I -X utf8 test_fasta.py
+python -I -X utf8 test_select_batch.py
+python -I -X utf8 test_score_extraction.py
+```
+
+图文指南中的新版面板截图来自本地模拟页面。历史案例截图对应当时的实际操作，完成数量以案例中标出的核对结果为准。

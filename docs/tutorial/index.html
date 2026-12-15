@@ -1,311 +1,285 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AF3 使用指南</title>
-<style>
-/* 操作与实测截图对照排列，窄屏按步骤顺序阅读。 */
-:root {
-  --bg: #f3f7f8; --surface: #fff; --fg: #172d36; --muted: #48606a;
-  --accent: #006975; --line: #bfd4d9; --tint: #e5f2f4;
-  --display: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
-  --body: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
-  --mono: "Cascadia Code", Consolas, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #122127; --surface: #192d34; --fg: #e5f2f4; --muted: #b5cbd0;
-    --accent: #89dee5; --line: #3b585f; --tint: #203e46; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #122127; --surface: #192d34; --fg: #e5f2f4; --muted: #b5cbd0;
-  --accent: #89dee5; --line: #3b585f; --tint: #203e46; color-scheme: dark;
-}
-* { box-sizing: border-box; }
-body {
-  margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.75 var(--body);
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-}
-main { max-width: 63rem; margin-inline: auto; padding-block: clamp(2rem, 5vw, 4rem); }
-h1, h2, h3, p, figure, ol, pre { margin: 0; }
-h1, h2, h3 { font-family: var(--display); line-height: 1.3; text-wrap: balance; }
-h1 { font-size: clamp(2rem, 5vw, 3.5rem); }
-h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
-h3 { font-size: 1.16rem; }
-header, .copy, .media { display: grid; gap: .75rem; align-content: start; min-width: 0; }
-.kicker { color: var(--accent); font: .84rem/1.5 var(--mono); }
-.lead { max-width: 42rem; color: var(--muted); }
-nav { display: flex; flex-wrap: wrap; gap: .6rem; }
-nav a { color: var(--accent); background: var(--surface); border: 1px solid var(--line); border-radius: .3rem; padding: .4rem .8rem; font-weight: 650; text-decoration: none; }
-nav a:hover { background: var(--tint); }
-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.note { background: var(--tint); padding: .85rem 1rem; border-radius: .3rem; }
-section { margin-block-start: 2.75rem; }
-.steps { list-style: none; padding: 0; margin-block-start: 1rem; counter-reset: step; }
-.steps > li { counter-increment: step; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.9rem, 3vw, 2rem); padding-block: 1.4rem; border-top: 1px solid var(--line); }
-.steps h3::before { content: counter(step, decimal-leading-zero); color: var(--accent); font: .9rem var(--mono); margin-inline-end: .65rem; }
-figure { display: grid; gap: .3rem; justify-items: start; }
-figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: .32rem; }
-figcaption, footer { font-size: .87rem; color: var(--muted); }
-code, pre { font-family: var(--mono); font-size: .9em; }
-code { overflow-wrap: anywhere; }
-pre { background: var(--surface); border: 1px solid var(--line); border-radius: .3rem; padding: .7rem .9rem; overflow-x: auto; }
-footer { border-top: 1px solid var(--line); padding-block-start: 1rem; margin-block-start: 1.5rem; }
-@media (max-width: 700px) { .steps > li { grid-template-columns: minmax(0, 1fr); } }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>使用指南 · AF3 Auto Submitter</title>
+  <meta name="description" content="从示例文件开始，了解如何生成本地批次、保存并核对草稿、提交预测、恢复进度、下载结果和提取 CSV。">
+  <link rel="stylesheet" href="../guide.css">
 </head>
-<body>
-<main>
-  <header>
-    <p class="kicker">AF3 自动助手 v5.0.14 · 安装与完整使用指南</p>
-    <p class="note">账户页每天 23:00 UTC（北京时间 07:00）自动把旧实测记录显示为预计 30 个，待官网核实；页面关闭后下次打开补算，不覆盖原读取值/时间，不累积额度。未测过的账号仍为未知；官网实测优先，旧额度控件跨日后需更新才能重新记录。只影响本地显示，不自动登录、提交或改变官网额度。</p>
-    <h1>AF3 自动提交助手使用指南</h1>
-    <p class="lead">从安装、准备 FASTA、生成本地批次、导入并核对草稿，到确认提交预测、查找结果、保存 ZIP 和提取 CSV。先按日常流程使用；后面的 50 任务章节是单独的历史实测记录。</p>
-    <nav aria-label="教程章节">
-      <a href="#daily">日常使用</a>
-      <a href="#downloads">结果下载与分析</a>
-      <a href="#start">50 个蛋白实测</a>
-      <a href="#resume">实测恢复说明</a>
-    </nav>
-    <p class="note">脚本会根据你点击的功能切换 History 标签，等列表刷新后再继续。导入只保存草稿。点「提交草稿」或「重跑失败任务」后，先核对运行摘要，确认后才会提交预测并消耗额度。遇到超时、部分保存或锁定时，请先核对官网历史。</p>
-    <p class="note">以下新增界面截图来自不同批次的操作记录，画面里的 30、60、590 等数字只属于截图当时的清单，不是推荐批量数，也不代表后文 50 任务样例的结果。50 任务实测仍单独记为：已确认导入 30，确认完成预测 15，另 15 个草稿未提交，第二批 20 个未上传。</p>
+<body id="top">
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="masthead">
+    <div class="wrap bar">
+      <a class="brand" href="../../index.html">AF3 Auto Submitter</a>
+      <nav aria-label="主导航">
+        <a href="../../index.html">首页</a>
+        <a href="#faq">常见问题</a>
+        <a href="https://github.com/huaaaajjj/af3-auto-submitter">GitHub ↗</a>
+      </nav>
+    </div>
   </header>
+  <main id="main" class="wrap manual">
+    <nav class="contents" aria-label="指南目录">
+      <strong>使用指南</strong>
+      <a href="#install">安装与更新</a>
+      <a href="#fasta">准备 FASTA</a>
+      <a href="#import">导入与核对草稿</a>
+      <a href="#submit">提交与重跑</a>
+      <a href="#resume">恢复进度</a>
+      <a href="#downloads">选择与下载结果</a>
+      <a href="#csv">汇总本地 ZIP</a>
+      <a href="#account">账号与额度</a>
+      <a href="#faq">常见问题与日志</a>
+      <a href="#start">50 个任务的实例</a>
+      <a href="#credits">致谢</a>
+    </nav>
+    <article>
+      <header id="daily" class="guide-intro">
+        <a class="version" href="https://github.com/huaaaajjj/af3-auto-submitter/releases">AF3 自动助手 · v5.0.15</a>
+        <h1>从 FASTA 到结果汇总</h1>
+        <p class="intro">第一次使用时，先用示例文件生成本地批次，检查文件和任务数。这一步无需上传序列。</p>
+        <p>已有官网草稿可直接看<a href="#submit">提交与重跑</a>。上次中断了，就从<a href="#resume">恢复进度</a>继续。已下载结果可直接<a href="#csv">提取 CSV</a>。</p>
+      </header>
 
-  <section aria-labelledby="daily">
-    <h2 id="daily">日常使用：从 FASTA 到预测</h2>
-    <p class="lead">推荐按「准备 → 本地生成 → 导入草稿 → 历史核对 → 明确提交 → 核对完成」顺序。每一步的状态含义不同，不要跳过核对。</p>
-    <ol class="steps" role="list">
-      <li>
-        <div class="copy">
-          <h3>安装脚本并确认账号</h3>
-          <p>使用 Edge 或 Chrome 安装 Tampermonkey，再安装仓库正式版 <code>af3-auto-submitter.user.js</code>。允许扩展在 <code>alphafoldserver.com</code> 运行并刷新页面；标题应显示 <strong>v5.0.14</strong>，顶部当前账号需与本次任务所属账号一致。</p>
-          <p>使用 InPrivate/无痕窗口时，另行允许 Tampermonkey 在无痕模式运行。若要与普通窗口共享账号目录，按 <a href="https://github.com/huaaaajjj/af3-auto-submitter/blob/main/README.md">README 的升级说明</a> 设置扩展存储；登录 Cookie 仍由浏览器管理。</p>
-        </div>
-        <div class="media"><p class="note">面板未出现时先检查脚本是否启用、站点权限及当前地址，再刷新官网。只启用一份正式版。</p></div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>准备 FASTA：标题是任务，序列行是链</h3>
-          <p>用 UTF-8 纯文本保存。每个 <code>&gt;名称</code> 开始一个任务；其后每个非空序列行各是一条蛋白链，下一个标题开始新任务。</p>
-          <pre aria-label="脚本支持的双链 FASTA 格式">&gt;complex_one
-ACDEFGHIKL
-MNPQRSTVWY</pre>
-          <p><strong>单链请保持在一行，不要按常见 FASTA 格式折行</strong>，否则折开的每一行会被识别为不同链。脚本只接受蛋白氨基酸字符；每链最多 2700 个残基、每个任务所有链合计最多 3000 个。错误会阻止生成，不静默跳过记录。</p>
-        </div>
-        <div class="media"><p class="note">每批按任务数最多 30 个，不按链数计算。首次先用小文件或一个任务检查命名和链数。</p></div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>生成并保存在本地</h3>
-          <p>在「FASTA 分批导入」选择输入文件，点<strong>「生成并选择保存目录」</strong>，再选择输出父文件夹并授权。脚本新建 <code>af3_…/</code> 子目录，写入 <code>manifest.json</code> 以及每批配对的 <code>part001.fasta</code>、<code>part001.json</code> 等文件。</p>
-          <p>生成只处理本地文件，不会上传官网、建立草稿或消耗预测额度。保留整个批次目录；不要单独改名、编辑或删除其中的清单和配对文件。</p>
-        </div>
-        <div class="media">
-          <figure><img src="images/generated.png" alt="FASTA 面板显示生成批次、打开已有批次、导入草稿和核对历史操作"><figcaption>FASTA 面板操作入口示例；图中计数来自另一批次，不是建议输入规模。</figcaption></figure>
-        </div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>明确确认后导入下一批为草稿</h3>
-          <p>关闭官网弹窗和菜单，清空 <code>Search History</code>。确认账号正确后点<strong>「导入下一批为草稿」</strong>。脚本会自动选择 <code>Saved draft</code>。核对确认框中的批次号和任务数后再确认。</p>
-          <p>脚本使用官网原生 <code>Upload JSON</code> 校验后保存草稿；不会自动点击预测提交按钮。导入期间保持页面打开，不操作官网的其他菜单或弹窗。</p>
-        </div>
-        <div class="media">
-          <figure><img src="images/first-confirm.png" alt="确认将第一批任务上传并保存为草稿的弹窗"><figcaption>示例确认框显示 30 个任务；实际数量以自己的批次与弹窗为准。</figcaption></figure>
-        </div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>核对官网历史，不用重复导入来补记录</h3>
-          <p>等草稿在官网列表中出现，清空搜索，点<strong>「核对官网历史 / 更新记录」</strong>。脚本会保留已选的有效状态，排除 <code>Examples</code>。如果没有选中有效状态，就会选中所有可用的非示例状态。</p>
-          <p>核对当前账号的已确认数、批次任务数和清单的「已导入」计数。遇到 <code>Timeout</code>、部分匹配或「需核对」，先检查账号、官网历史和面板日志，再核对相关状态。<strong>保存结果不确定时不要再上传同一批。</strong></p>
-        </div>
-        <div class="media">
-          <figure><img src="images/first-verified.png" alt="历史核对确认 30 个跟踪任务全部匹配"><figcaption>完全匹配的示例；实际任务数必须与你确认上传的批次一致。</figcaption></figure>
-          <figure><img src="images/needs-check.png" alt="发生 Timeout 后提示核对官网历史，不自动重导"><figcaption>超时表示结果尚需核实，不等于可以安全重传。</figcaption></figure>
-        </div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>检查目标草稿，再启动真实预测</h3>
-          <p>按需用 <code>Search History</code> 搜索本批任务的唯一前缀，核对账号和剩余额度。官网行复选框不会限定提交范围。</p>
-          <p>输入「本次数量」作为处理上限。点<strong>「提交草稿」</strong>会自动选择 <code>Saved draft</code>。要重跑失败任务，点<strong>「重跑失败任务」</strong>会自动选择 <code>Failed</code>。等列表刷新，核对运行摘要中的模式、行数和处理上限，确认只包含目标任务后再继续。</p>
-        </div>
-        <div class="media">
-          <figure><img src="images/saved-draft-filter.png" alt="官网仅选择 Saved draft 并清空搜索条件"><figcaption>脚本自动选择草稿标签，搜索条件由你决定。</figcaption></figure>
-        </div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>等待提交回执，再核对预测完成</h3>
-          <p>提交成功回执代表官网接受了预测请求，<strong>不代表预测已经完成</strong>。任务仍需在官网运行；完成后回到原账号，确认核对范围包含 <code>Completed</code>，点击「核对官网历史 / 更新记录」并确认完成状态和本地清单。</p>
-          <p>暂停只影响后续操作，不能撤回已经发送的请求。遇到失败、超时或启动锁定时先检查官网历史与额度，不要刷新后马上重复点击。v5.0.3 会将新的错误提示短暂闪烁三次；系统开启减少动态效果时只高亮。</p>
-        </div>
-        <div class="media"><p class="note">汇总中的“已提交”“已完成”“失败”代表不同状态；以官网任务行和「核对官网历史」的结果为准。</p></div>
-      </li>
-    </ol>
-  </section>
+      <section id="install">
+        <h2>安装与更新</h2>
+        <ol class="steps">
+          <li>在桌面版 Edge 或 Chrome 安装 <a href="https://www.tampermonkey.net/">Tampermonkey</a>，允许用户脚本在 <code>alphafoldserver.com</code> 运行。访问带 <code>www</code> 的地址时也要检查对应站点权限。</li>
+          <li>点击<a href="https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js">安装或更新正式版脚本</a>，在 Tampermonkey 中确认。只启用一份 AF3 脚本。</li>
+          <li>登录 <a href="https://alphafoldserver.com/">AlphaFold Server</a>，保持官网为英文并关闭自动翻译。刷新页面后，在面板顶部检查版本和账号。脚本面板可单独切换中文。</li>
+        </ol>
+        <h3 id="upgrade">保留旧版数据</h3>
+        <p>升级前先用 Tampermonkey 备份原脚本和脚本数据。若安装器显示「新安装」，或链接只打开源码，可复制完整新版源码，在原条目的编辑器中替换并保存。重新打开「账户管理」，确认邮箱和备注都还在，再继续使用。</p>
+        <p class="small">面板可以拖动标题栏移动，也可以拖动右下角调整大小。空闲时点「−」收起，点「+」展开。顶部「↻」只同步页面已显示的内容和本地记录。</p>
+      </section>
 
-  <section aria-labelledby="downloads">
-    <h2 id="downloads">结果下载与 CSV 分析</h2>
-    <ol class="steps" role="list">
-      <li>
-        <div class="copy">
-          <h3>按日期查找并使用官网原生下载</h3>
-          <p>按需填写 <code>Search History</code>；在面板「下载任务」输入起止日期后点「查找任务」，脚本自动切换到 <code>Completed</code> 并等待历史刷新。日期按官网显示的 <code>Modified</code> 计算，起止日期都包含。</p>
-          <p>打开原批次目录后，日期标题会显示核实后的分批编号和匹配数；同一天有多批会分别标注，未匹配的日期不附加批次说明。核对匹配任务后，可按天选择或全选；「应用到官网勾选」只替换官网复选框，不会下载。之后手动点击官网原生 <code>Download</code>。合并 ZIP 每次最多 50 个任务；分开模式下每下载一个，再点「下一任务」。</p>
+      <section id="fasta">
+        <h2>准备 FASTA 并生成批次</h2>
+        <p>每个 <code>&gt;名称</code> 开始一个任务。这个脚本把标题下的每个非空序列行当作一条蛋白链。<strong>请把同一条链写在一行。</strong> 如果原文件按固定宽度换行，先把同一条链的各行合并。</p>
+        <div class="examples">
+          <div>
+            <h3>两个单链任务</h3>
+            <pre><code>&gt;protein_A
+ACDEFGHIKLMNPQRSTVWY
+&gt;protein_B
+GAVLIPFYWSTCMNQDEKRH</code></pre>
+          </div>
+          <div>
+            <h3>一个双链任务</h3>
+            <pre><code>&gt;complex_AB
+ACDEFGHIKLMNPQRSTVWY
+GAVLIPFYWSTCMNQDEKRH</code></pre>
+          </div>
         </div>
-        <div class="media"><p class="note">只改了 History 标签时，「应用到官网勾选」和「下一任务」会自动切回 <code>Completed</code>。搜索、排序、每页数量、日期或账号变化后，请重新查找并核对。应用勾选会替换官网原有选择。</p></div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>把官网 ZIP 集中放进文件夹</h3>
-          <p>使用官网原生 Download 下载合并 ZIP 或逐任务 ZIP，建议集中放入 <code>results/</code>。脚本已移除“保存所选 ZIP”按钮，不再代替官网下载，也不修改浏览器默认目录。</p>
-          <p>可使用独立 ZIP 文件夹，不必先打开原批次，不需要官网查找或勾选；如果希望按清单统计缺失，可打开原批次后选择它的 results。</p>
+        <p>用 UTF-8 纯文本保存。只接受 20 种标准氨基酸字母，大小写均可。每链最多 2700 个残基，每个任务合计最多 3000 个。空标题、缺口、<code>*</code> 或不明确的字母都会阻止生成。</p>
+        <div class="illustrated">
+          <div>
+            <h3>用示例检查本地输出</h3>
+            <ol class="steps">
+              <li>下载<a href="../../example.fasta" download>示例文件 example.fasta</a>。如果浏览器显示纯文本，请另存为 <code>example.fasta</code>。在「任务」页向下滚动到「FASTA 分批导入」，选择该文件。</li>
+              <li>点击<strong>生成并选择保存目录</strong>，选一个父文件夹并授权读写。脚本会自动创建 <code>af3_…/</code> 子目录。</li>
+              <li>检查面板是否显示「生成 2，已导入 0」，第 1 批应有 2 个任务，状态为「待导入」。到这里即可结束格式练习。</li>
+            </ol>
+            <p>每批最多 30 个任务，按标题计数。用自己的文件时，建议给同组任务加一个容易搜索的独有前缀。</p>
+          </div>
+          <figure>
+            <a href="images/panel-fasta.png"><img src="images/panel-fasta.png" width="848" height="816" alt="本地生成的两个任务均在第一批，底部显示待导入，右侧有批次菜单"></a>
+            <figcaption>本地模拟面板显示第一批待导入。点击截图可看原图。</figcaption>
+          </figure>
         </div>
-        <div class="media"><p class="note">保留原 ZIP，不必解压，也不要运行下载目录里的脚本。</p></div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>选目录，确认结构，再提取</h3>
-          <p>点<strong>“选择 ZIP 文件夹 / 提取 CSV…”</strong>，每次都会出现目录选择器。已授权的 results 优先作为默认位置，浏览器也会记住上次选择；首次仍需你授权目录。</p>
-          <p>先扫描目录和子目录，列出 ZIP 路径、大小和数量，请你确认后才读取指标内容。取消此预览不解析 ZIP、不写 CSV。没有 manifest 也能提取，其他已打开清单不会影响独立目录。</p>
-          <p>按钮下方显示提取阶段进度：扫描目录时为不定进度；ZIP 按已解析包数、CSV 按已保存文件数分别显示百分比。一个大 ZIP 处理时进度可能暂时不动；ZIP 达到 100% 还不代表 CSV 已保存。</p>
-          <p>全部解析成功后再次确认覆盖已有 CSV。每个 ZIP 的最佳模型/链对报告放在 ZIP 旁，三张汇总表放在所选目录根。源 ZIP、清单和输入文件不修改。</p>
-        </div>
-        <div class="media"><p class="note">无清单时不判断缺失任务；部分写入后停止只保留已提交 CSV，按面板数量核对。</p></div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>刷新后恢复，按清单继续</h3>
-          <p>选择「打开已有批次文件夹」，直接选原 <code>af3_…/</code> 目录，不是上一级父目录或 <code>results/</code>。恢复后检查当前账号、生成/导入/提交/完成计数，再核对官网历史。</p>
-          <p>不要再次生成相同输入来续跑；对于“待核对”批次先核实官网记录。目录清单是本地跟踪记录，不能代替官网预测状态，也不会把官网任务搬到另一个账号。</p>
-        </div>
-        <div class="media">
-          <figure><img src="images/batch-folder.png" alt="选择已有批次目录时打开的文件夹选择器"><figcaption>通过浏览器文件夹选择器授权原批次目录。</figcaption></figure>
-          <figure><img src="images/next-confirm.png" alt="继续导入清单中的下一批草稿前确认批次和数量"><figcaption>确认显示的批次和数量后再上传；取消不会导入。</figcaption></figure>
-          <figure><img src="images/next-verified.png" alt="核对下一批历史记录全部匹配后更新本地清单"><figcaption>下一批完全匹配后才更新本地计数；数字仅为截图当时状态。</figcaption></figure>
-        </div>
-      </li>
-    </ol>
-    <h3>查看分级日志并导出</h3>
-    <p>展开面板底部“日志”，可按 DEBUG（调试细节）、INFO（操作结果）、WARN（取消/需处理）和 ERROR（真实失败）筛选。目录扫描、ZIP 模型/链对数量与解析耗时、CSV 成功提交都会记录；不会把写入开始当成成功。</p>
-    <p>点“导出全部日志”并检查浏览器下载列表，导出含版本、完整 UTC 时间、全部保留级别和淘汰统计，不受筛选影响。仅保留本页最近 500 条，刷新后清空；对外分享前请检查并脱敏账号、任务名及本地文件名。</p>
-    <p class="note">本页说明常用路径；日期扫描、匹配规则、文件格式和资源限制见 <a href="https://github.com/huaaaajjj/af3-auto-submitter/blob/main/README.md">README 的完整技术说明</a>。换账号、真实预测及任何账户额度操作都应遵守官网规则；不绕过账号或额度限制。</p>
-  </section>
+        <h3>哪个文件夹需要保留？</h3>
+        <pre><code>af3_…/
+├── manifest.json          # 批次清单和进度
+├── example_part001.fasta  # 第一批的输入
+├── example_part001.json   # 第一批的官网导入文件
+└── results/               # 初始为空，可放下载的 ZIP</code></pre>
+        <p>请保留整个 <code>af3_…/</code> 目录。恢复时会校验清单和成对的 FASTA、JSON 文件。改名、编辑或删除输入文件都可能导致恢复失败。</p>
+      </section>
 
-  <section aria-labelledby="start">
-    <h2 id="start">50 个真实蛋白示例：操作记录</h2>
-    <ol class="steps" role="list">
-      <li>
-        <div class="copy">
-          <h3>选示例文件，生成本地批次</h3>
-          <p>登录官网，确认面板显示的是要使用的账号。若没有面板，先安装 Tampermonkey 和 AF3 脚本，按浏览器提示开启用户脚本运行权限；无痕窗口还需允许扩展在无痕模式运行。</p>
-          <p>选择 <code>example_50_proteins.fasta</code>，点<strong>「生成并选择保存目录」</strong>，选择并授权输出父目录（实测为 <code>test2/</code>）。脚本建立新的 <code>af3_…</code> 子目录，写出两组 FASTA/JSON 和清单；这一步不上传。</p>
-          <p>输入文件按本脚本规则每条链独占一行，不要折行。第一批 30 个任务，单链、双链、三链各 10 个；第二批 20 个，分别为 7、7、6 个。</p>
-          <pre aria-label="本次示例的输出结构">test2/
-└─ af3_…/
-   ├─ manifest.json
-   ├─ example_50_proteins_part001.fasta
-   ├─ example_50_proteins_part001.json
-   ├─ example_50_proteins_part002.fasta
-   └─ example_50_proteins_part002.json</pre>
-        </div>
-        <div class="media">
-          <figure><img src="images/real50-generated.png" alt="本地生成 example_50_proteins.fasta 的 50 个任务，共两批"><figcaption>新文件的本地生成结果，不是此前 590 任务的演示。</figcaption></figure>
-        </div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>清空搜索，导入第一批草稿</h3>
-          <p>清空官网 <code>Search History</code> 并关闭官网弹窗或菜单。点<strong>「导入下一批为草稿」</strong>，脚本会自动选择 <code>Saved draft</code>。核对确认框中的账号、批次号和任务数。</p>
-          <p>本例是<strong>第 1 批，30 个任务</strong>。确认后脚本才发送该批 JSON 进行校验并保存草稿。预测需要另点「提交草稿」并确认。</p>
-        </div>
-        <div class="media">
-          <figure><img src="images/real50-import-confirm.png" alt="第一批 30 个任务的草稿上传确认，账号已遮盖"><figcaption>草稿上传确认，说明不会启动预测。</figcaption></figure>
-        </div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>先确认草稿入库</h3>
-          <p>弹窗关闭不代表保存成功。本次保存后出现了 <code>Timeout</code>，最初只确认到部分记录，没有重传。</p>
-          <p>等官网列表更新后，在原账号清空搜索，点<strong>「核对官网历史 / 更新记录」</strong>，确认了 <strong>30/30</strong>，清单记录「生成 50，已导入 30，已提交 0」。若仍有缺项，先检查官网和日志，不能用反复导入代替核对。</p>
-        </div>
-        <div class="media">
-          <figure><img src="images/real50-drafts-verified.png" alt="核对确认第一批 30/30，生成 50、已导入 30、已提交 0"><figcaption>草稿入库已核对，预测尚未提交。</figcaption></figure>
-        </div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>隔离目标草稿，启动真实预测</h3>
-          <p>用本批独有的名称前缀筛选。本次搜索 <code>yeast_</code>，逐项核对全部结果，确认只有新导入的 30 个草稿。若有同前缀的旧任务，请继续缩小搜索范围。</p>
-          <p><strong>官网勾选不能限定提交范围。</strong>脚本每轮取当前列表首条，后续任务会补入。「本次数量」只是处理上限。核对账号与额度后填写数量，点「提交草稿」。脚本会自动选择 <code>Saved draft</code>，等列表刷新后显示运行摘要。</p>
-          <p class="note">这是会消耗官网额度的真实预测。本次计划上限 30，不代表最后 30 个都已提交。</p>
-        </div>
-        <div class="media">
-          <figure><img src="images/real50-search-filter.png" alt="搜索 yeast_，仅选中 Saved draft"><figcaption>先隔离本批任务，再检查完整结果。</figcaption></figure>
-          <figure><img src="images/real50-prediction-confirm.png" alt="真实预测的运行前摘要，当前识别 30 行，处理上限 30"><figcaption>预测提交前的确认，与草稿导入确认不同。</figcaption></figure>
-        </div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>官网报错后先停止核对</h3>
-          <p>本次前 15 个收到官网启动成功确认，第 16 次提交返回 <code>Failed to launch job</code>。脚本停止并锁定启动，不能把计划上限 30 当成实际提交数。</p>
-          <p>此汇总的「完成 15」表示<strong>提交已确认</strong>，不是预测已完成。「失败 1」是一次提交报错，不等于一个已启动的预测任务失败。先核对原账号历史与额度，结果不明时不要直接刷新解锁或重提。</p>
-          <p>暂停后没有再次执行该提交请求。</p>
-        </div>
-        <div class="media">
-          <figure><img src="images/real50-submit-error.png" alt="运行汇总记录 15 次提交成功，一次官网启动报错后停止"><figcaption>实测报错原样保留，没有改写成全部成功。</figcaption></figure>
-        </div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>核对预测成功完成的结果</h3>
-          <p>在原账号下清空搜索，确认要核对的范围包含 <code>Completed</code>，再点<strong>「核对官网历史 / 更新记录」</strong>。脚本会保留有效状态并自动排除 <code>Examples</code>。</p>
-          <p>官网对应 15 个任务均为 <code>Succeeded</code>。清单写回「已导入 30，已提交 15，已完成 15，失败 0」，包括单链、双链、三链各 5 个。第一批另 15 个仍为草稿，第二批没有上传。</p>
-        </div>
-        <div class="media">
-          <figure><img src="images/real50-completed-rows.png" alt="官网历史中本次真实蛋白任务的成功状态和修改时间"><figcaption>官网成功记录的局部截图。</figcaption></figure>
-          <figure><img src="images/real50-completed-summary.png" alt="生成 50、已导入 30、已提交 15、已完成 15，第二批 20 个待导入"><figcaption>暂停前最后核实的本地进度。</figcaption></figure>
-        </div>
-      </li>
-    </ol>
-  </section>
+      <section id="import">
+        <h2>导入与核对草稿</h2>
+        <p>导入会将当前批次的序列发给 AlphaFold Server 校验。确认有权上传这些数据后，核对面板顶部邮箱、关闭官网弹窗和菜单，并<strong>清空 <code>Search History</code></strong>。</p>
+        <h3>选择导入方式</h3>
+        <dl class="pairs">
+          <dt>按顺序导入</dt>
+          <dd>点「导入下一批为草稿」。核对弹窗中的账号、批次号和任务数后确认。一次只导入一批。</dd>
+          <dt>指定批次</dt>
+          <dd>点该批右侧的「⋯ → 导入此批次」。<strong>首次从这个菜单导入该批会直接上传。</strong> 如果前一批有问题，可以单独处理其他批次。</dd>
+        </dl>
+        <p>脚本会自动选中 <code>Saved draft</code>，通过官网 <code>Upload JSON</code> 校验并保存草稿。保持页面打开，等待列表刷新。保存草稿不会启动预测。</p>
+        <h3>确认是否保存成功</h3>
+        <ol class="steps">
+          <li>等草稿出现在官网历史中，保持搜索框为空，点击<strong>核对官网历史 / 更新记录</strong>。</li>
+          <li>核对时，脚本会保留选中的有效状态，排除 <code>Examples</code>。如果没有选中有效状态，脚本会选择所有可用的非示例状态。</li>
+          <li>检查该批是否显示「已确认导入」。比如「确认 2/2」表示当前账号和筛选范围内的两个跟踪任务都已匹配。进度条显示的是历史扫描进度。</li>
+        </ol>
+        <p class="notice"><strong>遇到超时或「需核对历史」时，先暂停上传。</strong> 查看官网历史与日志，检查草稿是否已经保存。若只提示「返回历史首页超时」，已经保存的确认记录仍然有效。不要用重复导入来补记录。</p>
+      </section>
 
-  <section aria-labelledby="resume">
-    <h2 id="resume">50 任务实测：未执行的后续步骤</h2>
-    <p class="note">这是前文 50 蛋白样例的实测暂停记录，不是通用流程：已导入 30，其中 15 个预测确认完成、15 个仍为草稿；第二批 20 个未上传。下面所列后续步骤未在该样例中执行。如何恢复目录和核对状态，请按本页上方「日常使用」中的步骤操作；界面截图来自其他批次，计数不能套用到此样例。</p>
-    <ol class="steps" role="list">
-      <li>
-        <div class="copy">
-          <h3>打开本次 50 任务的原目录</h3>
-          <p>刷新、重新登录或换浏览器后，点<strong>「打开已有批次文件夹」</strong>，选择本次文件对应的 <code>test2/af3_…/</code> 子目录。目录应含 <code>manifest.json</code> 和 <code>example_50_proteins_part001</code>、<code>part002</code> 的 FASTA/JSON 配对文件。</p>
-          <p>不要选父目录 <code>test2/</code> 或早先 590 任务的目录，不用重新生成或选择原 FASTA。文件夹恢复不会迁移官网任务。</p>
+      <section id="submit">
+        <h2>提交草稿或重跑失败任务</h2>
+        <p class="notice"><strong>提交会消耗官网额度。</strong>官网复选框用于下载，无法限定提交范围。请用 <code>Search History</code> 搜索目标名称或独有前缀，检查筛选后的任务列表。</p>
+        <div class="illustrated">
+          <div>
+            <ol class="steps">
+              <li>核对当前邮箱和官网 <code>Remaining jobs</code>。将「本次数量」设为处理上限，第一次建议填 <strong>1</strong>。</li>
+              <li>点<strong>提交草稿</strong>，脚本会切换到 <code>Saved draft</code>。要对失败任务执行 <code>Clone and reuse</code>，点<strong>重跑失败任务</strong>，脚本会切换到 <code>Failed</code>。</li>
+              <li>等列表刷新，核对运行摘要里的模式、当前行数和计划数量。范围不对就取消并调整搜索，确认无误后再开始。</li>
+            </ol>
+          </div>
+          <figure>
+            <a href="images/panel-submit.png"><img loading="lazy" src="images/panel-submit.png" width="908" height="814" alt="提交任务区里，本次数量已改为 1，右侧分别为提交草稿与重跑失败任务"></a>
+            <figcaption>本地模拟面板。图中的邮箱和额度均为示例。</figcaption>
+          </figure>
         </div>
-        <div class="media"><p class="note"><strong>本样例未执行此恢复步骤。</strong>通用目录选择方法见上方「刷新后恢复，按清单继续」；其他批次截图不作为本样例恢复成功的证据。</p></div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>原账号继续第一批剩余草稿</h3>
-          <p>第一批的 15 个已完成预测和另 15 个草稿仍留在原账号。恢复后先核对账号、清单和官网历史，不能把已完成任务当作待提交任务。</p>
-          <p>先人工核对先前报错或结果不明的任务。用搜索限定未提交的任务，数量不超过实际目标数和当前可用额度。点「提交草稿」后会自动切换到 <code>Saved draft</code>，核对摘要后再确认。</p>
+        <p>提交草稿时，脚本每次处理列表首行，后续草稿可能补入当前页。失败重跑只处理当前页。运行时请保持网页打开，避免手动翻页、改筛选或重复点官网确认按钮。</p>
+        <h3>怎样判断任务到了哪一步？</h3>
+        <dl class="pairs">
+          <dt>已导入</dt><dd>官网保存了草稿。准备好后再提交预测。</dd>
+          <dt>已提交</dt><dd>官网已接受预测请求。留意 <code>In progress</code>、<code>Completed</code> 或 <code>Failed</code>。</dd>
+          <dt>已完成</dt><dd>官网显示 <code>Completed</code>。若要同步批次进度，请清空搜索，将 <code>Completed</code> 纳入筛选，再点「核对官网历史 / 更新记录」。</dd>
+        </dl>
+        <p>暂停会让脚本在继续处理前等待。停止也无法撤回已经发送的请求。若显示「需要人工核对」，请先按<a href="#faq">异常处理说明</a>核对历史和额度。</p>
+      </section>
+
+      <section id="resume">
+        <h2>恢复上次进度</h2>
+        <ol class="steps">
+          <li>登录原导入账号。在「FASTA 分批导入」点击<strong>打开已有批次文件夹</strong>，选择直接包含 <code>manifest.json</code> 的 <code>af3_…/</code>。选择父目录或 <code>results/</code> 都无法恢复。</li>
+          <li>清空搜索，选中要检查的状态。要核对全部任务，可清空 History 标签，脚本会选中全部可用的非示例状态。点<strong>核对官网历史 / 更新记录</strong>。</li>
+          <li>按批次状态继续。「待导入」可以导入，「已确认导入」先找剩余草稿或已完成结果，「需核对历史」先查官网与日志。</li>
+        </ol>
+        <p>同一批次目录请只在一个页面操作。刷新网页后需要重新选择目录。已经手动上传的同名任务无法仅靠名称关联，请在官网直接核对。</p>
+        <details>
+          <summary>为什么「再次导入此批次」会列出两个账号？</summary>
+          <p>清单会记录该批次以前使用的账号。确认后，脚本会向当前账号重新上传整批任务，原账号记录仍然保留。旧任务和结果仍归原账号。当前账号已导入或上次保存结果不明时，脚本会阻止重复上传。</p>
+          <p>如果只想继续原任务，请取消，再回原账号核对进度。使用账号时请遵守官网规则和额度限制。</p>
+        </details>
+      </section>
+
+      <section id="downloads">
+        <h2>选择结果，在官网下载</h2>
+        <div class="illustrated">
+          <div>
+            <h3>查找并核对</h3>
+            <ol class="steps">
+              <li>在「下载任务」中填写官网 <code>Modified</code> 显示的日期。起止两天都计入范围，只查一天时填相同日期。</li>
+              <li>点<strong>查找任务</strong>。脚本自动切换到 <code>Completed</code>，保留官网搜索条件。展开日期可逐条查看，勾选日期可选择当天全部任务。</li>
+              <li>已打开原批次目录时，可点<strong>选择当前批次</strong>。脚本在本次查找结果中匹配当前账号、已确认导入的任务名和任务 ID，只改变面板里的选择。</li>
+            </ol>
+            <h3>应用选择</h3>
+            <p>选好下载方式，点<strong>应用到官网勾选</strong>并确认。这个操作会替换官网已有的勾选。检查任务和数量后，再手动点击官网 <strong>Download</strong>。</p>
+          </div>
+          <figure>
+            <a href="images/panel-download.png"><img loading="lazy" src="images/panel-download.png" width="848" height="1300" alt="下载任务区的起止日期、选择当前批次、应用到官网勾选和提取 CSV 按钮"></a>
+            <figcaption>本地模拟面板选中了同一天的两个结果。此时仍需应用勾选并手动下载。</figcaption>
+          </figure>
         </div>
-        <div class="media"><p class="note"><strong>本样例未继续提交。</strong>没有后续预测结果可供截图；请按上方「检查目标草稿，再启动真实预测」操作，并以官网当前状态为准。</p></div>
-      </li>
-      <li>
-        <div class="copy">
-          <h3>另一账号继续未导入的第二批</h3>
-          <p><strong>计划演示，尚未执行。</strong>仅在官网允许的账号使用方式和额度范围内操作。登录后恢复同一文件夹，核对账号及批次。第 2 批为「待导入」时，点「导入下一批为草稿」。脚本自动选择 <code>Saved draft</code>，请检查弹窗是否显示<strong>第 2 批，20 个任务</strong>。</p>
-          <p>第一批不会随文件夹转移，结果仍需回原账号核对。不重传第一批，不重新生成同名批次，也不跳过「需核对历史」的批次。</p>
+        <dl class="pairs">
+          <dt>合并一个 ZIP</dt><dd>按面板提示，每次最多选 50 个任务。超过时请自行分批勾选并下载。</dd>
+          <dt>分开下载</dt><dd>一次勾选一个任务。确认浏览器已保存文件后，点「下一任务」切换勾选，再点官网 <code>Download</code>。脚本无法检查文件是否已保存。</dd>
+        </dl>
+        <p>更改日期、搜索、排序、每页数量或账号后请重新查找。更改勾选或下载方式后，请重新应用。停止或出错可能留下部分官网勾选，下载前要重新核对。</p>
+      </section>
+
+      <section id="csv">
+        <h2>把多个 ZIP 汇总为 CSV</h2>
+        <p>分开下载的 ZIP 可以一起处理。将它们放在同一文件夹或其子目录中，保留 ZIP 原样即可。提取在浏览器本地进行，无需安装 Python、登录账号或查找官网任务。</p>
+        <ol class="steps">
+          <li>在「下载任务」底部点击<strong>选择 ZIP 文件夹 / 提取 CSV…</strong>。选择要汇总的文件夹，例如 <code>results/</code>。</li>
+          <li>核对目录预览、ZIP 数量及清单关联情况，再确认读取。此时取消，脚本不会读取 ZIP 内容或写入报告。</li>
+          <li>解析完成后，检查输出位置和即将覆盖的 CSV。确认写入，再看最终保存数量。原 ZIP、输入文件和清单保持不变。</li>
+        </ol>
+        <h3>先看哪张表？</h3>
+        <p>假设你选择了 <code>results/</code>，里面有两个 ZIP，脚本会在这个目录下生成 3 张汇总表，在每个 ZIP 旁各生成 2 张表，共 7 个 CSV。</p>
+        <dl class="pairs reports">
+          <dt><code>all_scores.csv</code></dt><dd>每个任务一行，取 <code>ranking_score</code> 最高的模型。</dd>
+          <dt><code>all_scores_all_models.csv</code></dt><dd>列出全部模型，用 <code>source_zip</code> 查找来源。</dd>
+          <dt><code>all_scores_missing.csv</code></dt><dd>列出清单中没有匹配结果的任务。未关联清单时只写表头。</dd>
+          <dt><code>*_scores_best.csv</code></dt><dd>单个 ZIP 内每个任务的最佳模型。</dd>
+          <dt><code>*_scores_pairs.csv</code></dt><dd>单个 ZIP 内各模型的有向链对指标。</dd>
+        </dl>
+        <p class="notice"><strong>想查缺失任务？</strong> 直接选含有效 <code>manifest.json</code> 的批次目录，或先在本页打开原批次再选它的 <code>results/</code>。预览里应显示「已关联清单」。如果缺失数显示「—」，脚本无法判断结果是否齐全。</p>
+        <p>ZIP 解析到 100% 后还要确认写入。中途停止时已保存的 CSV 会保留，请以最终计数为准。<a href="https://github.com/huaaaajjj/af3-auto-submitter/blob/main/docs/reference.md">查看匹配规则、指标含义与文件大小限制</a>。</p>
+      </section>
+
+      <section id="account">
+        <h2>账号与额度</h2>
+        <p>面板顶部显示当前官网邮箱。「账户管理」可以添加邮箱、编辑备注、记录当前额度或移除本地记录。移除记录不会删除官网账号。手动添加邮箱后，仍需登录官网才能读取该账号的额度。</p>
+        <p>「记录当前额度」读取当前官网页面的 <code>Remaining jobs</code>。脚本以每天 23:00 UTC（北京时间次日 07:00）作为本地估算时间。上次记录早于最近一次估算时间时，面板可能显示「预计额度 30 个」，请以官网实际显示为准。未读取过的额度保持未知。</p>
+        <details>
+          <summary>在 Edge InPrivate 窗口中使用</summary>
+          <p>先停止当前操作，在扩展详情中允许 Tampermonkey 在 InPrivate 中运行。点「在 InPrivate 中登录 / 切换」后，在官网自行登录，再核对面板邮箱。</p>
+          <p>如果希望普通窗口和 InPrivate 共用本机账号目录，可在 Tampermonkey 的 <code>Settings → Security</code> 中将 <code>Store data in incognito mode</code> 设为 <code>Permanent</code>。这会在本机保留账号、备注和额度记录。登录会话仍由浏览器分别管理。</p>
+        </details>
+      </section>
+
+      <section id="faq">
+        <h2>常见问题与日志</h2>
+        <details open>
+          <summary>超时、官网报错或「需要人工核对」怎么办？</summary>
+          <p>先停止操作，保留页面并导出日志。检查官网通知、原账号的任务状态和剩余额度。若请求已经被接受，不要再次提交。结果尚不明确时，避免重传或重复点 <code>Confirm</code>。</p>
+          <p>脚本只在收到新的 <code>Job successfully launched.</code> 通知后才记录提交成功。超过 60 秒没有明确回执，或成功后草稿列表没有更新，脚本会停止并锁定提交。核实结果后再刷新网页、打开原目录并更新记录。</p>
+        </details>
+        <details>
+          <summary>刷新后没有面板，或者不能选择文件夹？</summary>
+          <p>检查脚本是否启用、站点权限是否与当前域名一致、扩展是否允许用户脚本运行。选择本地文件夹需要浏览器支持目录读写，请使用桌面版 Edge 或 Chrome，选择有写权限的目录并同意授权。</p>
+        </details>
+        <details>
+          <summary>哪些操作要清空 Search History？</summary>
+          <p>导入和核对历史前要清空搜索。提交或重跑时请用搜索限制处理范围。按日期查找会沿用当前搜索条件，如果少了任务，请检查搜索词和官网的修改日期。</p>
+        </details>
+        <details>
+          <summary>为什么「选择当前批次」选不到已经完成的任务？</summary>
+          <p>先核对目录和登录账号，再确认日期范围覆盖官网的 <code>Modified</code> 日期。若缺少任务 ID，请清空搜索，选中 <code>Completed</code> 后核对历史，再重新查找。若清单中没有导入记录，可改为手动选择搜索结果。</p>
+        </details>
+        <details>
+          <summary>选择文件夹后没有生成 CSV？</summary>
+          <p>检查预览是否找到原始 ZIP、是否确认写入，以及所选目录能否写入。脚本只支持普通单卷、未加密的非 ZIP64 文件。遇到坏包、名称冲突或资源超限时，先查看日志中的文件名和原因，再检查对应文件。</p>
+        </details>
+        <h3>反馈问题时保留哪些信息？</h3>
+        <p>在面板底部展开「日志」，按级别查看，点击<strong>导出全部日志</strong>保存本页最近 500 条记录。导出包含所有保留级别，刷新或关闭页面会清空日志。</p>
+        <p>在<a href="https://github.com/huaaaajjj/af3-auto-submitter/issues">提交问题</a>时附上脚本版本、浏览器、操作步骤和相关报错。请遮盖邮箱、任务名和本地文件名，避免公开敏感序列或完整清单。</p>
+      </section>
+
+      <section id="start">
+        <h2>为什么生成了 50 个任务，却只完成了 15 个？</h2>
+        <p>历史示例使用 <a href="../../example_50_proteins.fasta" download>example_50_proteins.fasta</a>，含 17 个单链、17 个双链和 16 个三链任务。多链组合仅供测试。以下截图记录的是当时暂停前的状态，界面文字与当前版本可能不同。</p>
+        <div class="illustrated">
+          <div>
+            <p>本地生成 50 个任务，分成 30 个和 20 个两批。第一批已核对 30 个草稿。提交期间官网报错，运行停止，后来核实有 15 个任务完成。</p>
+            <p><strong>暂停时还有 15 个草稿和 20 个仅保存在本地的任务。</strong> 继续前先<a href="#resume">恢复原批次</a>，核对当前官网状态，避免重新上传第一批。</p>
+          </div>
+          <figure>
+            <a href="images/real50-completed-summary.png"><img loading="lazy" src="images/real50-completed-summary.png" width="478" height="260" alt="历史记录显示生成 50、已导入 30、已提交 15、已完成 15，第二批 20 个待导入"></a>
+            <figcaption>「确认 30/30」表示跟踪的 30 个任务均匹配，完成数看「已完成 15」。</figcaption>
+          </figure>
         </div>
-        <div class="media"><p class="note"><strong>本样例第二批未上传。</strong>上方有另一批次的确认与核对界面示例，不代表本样例第二批已导入，也不证明跨账号操作结果。</p></div>
-      </li>
-    </ol>
-  </section>
-  <footer>通用说明中的截图来自不同批次，已标明截图数字仅为界面示例；50 蛋白实测中的未执行步骤明确注明。完整限制见 <a href="https://github.com/huaaaajjj/af3-auto-submitter/blob/main/README.md">README</a>。</footer>
-</main>
+        <details>
+          <summary>查看当时的草稿核对、提交中断和完成记录截图</summary>
+          <ul>
+            <li><a href="images/real50-generated.png">生成两批文件</a> · <a href="images/real50-import-confirm.png">第一批上传确认</a> · <a href="images/real50-drafts-verified.png">核对 30 个草稿</a></li>
+            <li><a href="images/real50-search-filter.png">搜索目标任务</a> · <a href="images/real50-prediction-confirm.png">预测提交摘要</a></li>
+            <li><a href="images/real50-submit-error.png">官网报错后停止</a> · <a href="images/real50-completed-rows.png">查看官网完成记录</a></li>
+          </ul>
+        </details>
+      </section>
+    </article>
+  </main>
+  <footer class="credits" id="credits">
+    <div class="wrap band">
+      <h2>致谢</h2>
+      <div>
+        <p>感谢 <a href="https://github.com/siyuanj">Jiang Siyuan（@siyuanj）</a> 创建并开源 <a href="https://github.com/siyuanj/af3-auto-submitter">AF3 Auto Submitter 原项目</a>。本指南中的草稿批量提交、失败任务克隆重跑、运行控制和多语言面板均源自原作。这里介绍的是 <a href="https://github.com/huaaaajjj/af3-auto-submitter">huaaaajjj 维护的分支</a>。</p>
+        <nav aria-label="项目链接">
+          <a href="../../index.html">安装首页</a>
+          <a href="https://github.com/huaaaajjj/af3-auto-submitter/blob/main/README.md">README</a>
+          <a href="https://github.com/huaaaajjj/af3-auto-submitter/blob/main/LICENSE">MIT 许可证</a>
+          <a href="#top">返回顶部 ↑</a>
+        </nav>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>

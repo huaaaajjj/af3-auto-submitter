@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AF3 Auto Submitter (huaaaajjj)
 // @namespace    https://github.com/huaaaajjj/af3-auto-submitter
-// @version      5.0.14
+// @version      5.0.15
 // @description  正式版：FASTA 分批保存与草稿导入、提交确认、按日期勾选官网下载、选择本地 ZIP 文件夹提取指标 CSV。
 // @author       Jiang Siyuan; huaaaajjj
 // @homepageURL  https://github.com/huaaaajjj/af3-auto-submitter
@@ -23,7 +23,7 @@
     'use strict';
 
     // --- 配置 ---
-    const SCRIPT_VERSION = '5.0.14';
+    const SCRIPT_VERSION = '5.0.15';
     // ponytail: keep v3 storage/DOM identifiers for upgrades; public releases use main.
     const CONTAINER_ID = 'af3-dev-panel';
     const PANEL_ROOT_ID = 'af3-dev-panel-root';
@@ -703,7 +703,7 @@
         scoreError: 'Extraction stopped. Saved {saved} CSV files. {detail}',
         scoreInvalidZip: 'Invalid, truncated or CRC-mismatched ZIP: {name}. No scores from this archive were accepted.',
         scoreUnsupportedZip: 'Unsupported ZIP format/compression: {name}. Use ordinary single-volume, non-ZIP64 stored or deflated ZIPs.',
-        scoreUnsupportedBrowser: 'This browser cannot decompress deflate-raw ZIP entries. Use a current Edge/Chrome.',
+        scoreUnsupportedBrowser: 'This browser cannot decompress DEFLATE ZIP entries. Use a current Edge/Chrome.',
         scoreInvalidData: 'Invalid AlphaFold score JSON or dimensions: {name}. No report was written for an incomplete parse.',
         scoreLimit: 'Score extraction exceeded supported archive/JSON/CSV/row limits: {name}. Split the results into smaller batches.',
         scoreNoZips: "No ZIP files found in the chosen folder or its subfolders. Put the downloaded ZIPs in a folder such as results, then choose it.",
@@ -828,7 +828,7 @@
             scoreError: '提取已停止。已保存 {saved} 个 CSV。{detail}',
             scoreInvalidZip: 'ZIP 无效、截断或 CRC 不匹配：{name}；未接受此包的指标。',
             scoreUnsupportedZip: '不支持的 ZIP 格式/压缩方式：{name}。仅支持普通单卷、非 ZIP64 的存储或 deflate ZIP。',
-            scoreUnsupportedBrowser: '当前浏览器无法解压 deflate-raw ZIP 条目，请使用新版 Edge/Chrome。',
+            scoreUnsupportedBrowser: '当前浏览器无法解压 DEFLATE ZIP 条目，请使用新版 Edge/Chrome。',
             scoreInvalidData: 'AlphaFold 指标 JSON 或矩阵维度无效：{name}；未为未完整解析的数据写报告。',
             scoreLimit: '提取超过支持的 ZIP/JSON/CSV/行数上限：{name}。请将结果拆成较小批次。',
             scoreNoZips: "所选目录及子目录中未找到 ZIP，请将官网下载的 ZIP 集中放入一个文件夹（推荐 results）后选择它。",
@@ -3775,6 +3775,7 @@
         'receptor_len', 'peptide', 'peptide_len', 'iptm', 'ptm', 'interface_iptm', 'ranking_score', 'fraction_disordered', 'has_clash'];
     const SCORE_PAIR_FIELDS = ['job', 'model', 'chain_i', 'chain_j', 'pair_iptm', 'pair_pae_min'];
     const SCORE_MISSING_FIELDS = ['fasta_header', 'norm_key', 'n_jobs_found', 'n_fasta_copies'];
+    const SCORE_GZIP_HEADER = new Uint8Array([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255]);
     const SCORE_CRC_TABLE = Uint32Array.from({ length: 256 }, (_, value) => {
         for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
         return value >>> 0;
@@ -3782,6 +3783,17 @@
 
     function scoreCheck() {
         if (downloadState.stop) throw makeStoppedError();
+    }
+
+    // Keep Stop responsive without paying a timer delay for every small block of work.
+    let scoreNextYield = 0;
+    async function scoreCheckpoint() {
+        scoreCheck();
+        if (performance.now() < scoreNextYield) return;
+        if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+        else await sleep(0);
+        scoreNextYield = performance.now() + 12;
+        scoreCheck();
     }
 
     function scoreFail(key = 'scoreInvalidZip', name = '') {
@@ -3815,9 +3827,10 @@
 
     async function scoreCrc(bytes) {
         let crc = 0xffffffff;
-        for (let i = 0; i < bytes.length; i++) {
-            crc = (crc >>> 8) ^ SCORE_CRC_TABLE[(crc ^ bytes[i]) & 255];
-            if (i && i % 1048576 === 0) { scoreCheck(); await sleep(0); }
+        for (let start = 0; start < bytes.length; start += 1048576) {
+            const end = Math.min(start + 1048576, bytes.length);
+            for (let i = start; i < end; i++) crc = (crc >>> 8) ^ SCORE_CRC_TABLE[(crc ^ bytes[i]) & 255];
+            if (end < bytes.length) await scoreCheckpoint();
         }
         return (crc ^ 0xffffffff) >>> 0;
     }
@@ -3873,26 +3886,37 @@
         return entries.sort((a, b) => scoreCompare(a.name, b.name));
     }
 
+    function scoreEntryStream(payload, entry) {
+        if (entry.method === 0) return payload.stream();
+        // ZIP and gzip share raw DEFLATE. A gzip wrapper lets the native decoder
+        // verify the ZIP directory's CRC32 and size as it inflates the entry.
+        const trailer = new DataView(new ArrayBuffer(8));
+        trailer.setUint32(0, entry.crc, true);
+        trailer.setUint32(4, entry.length, true);
+        let decompressor;
+        try { decompressor = new DecompressionStream('gzip'); }
+        catch (_) { throw scoreFail('scoreUnsupportedBrowser'); }
+        return new Blob([SCORE_GZIP_HEADER, payload, trailer]).stream().pipeThrough(decompressor);
+    }
+
     async function scoreReadJson(file, entry) {
         scoreCheck();
-        const header = new Uint8Array(await file.slice(entry.start, entry.start + 30).arrayBuffer());
+        const headerLength = 30 + entry.nameBytes.length;
+        const header = new Uint8Array(await file.slice(entry.start, entry.start + headerLength).arrayBuffer());
+        scoreCheck();
         const view = new DataView(header.buffer);
-        if (header.length !== 30 || view.getUint32(0, true) !== 0x04034b50 || view.getUint16(6, true) !== entry.flags ||
+        if (header.length !== headerLength || view.getUint32(0, true) !== 0x04034b50 || view.getUint16(6, true) !== entry.flags ||
             view.getUint16(8, true) !== entry.method) throw scoreFail('scoreInvalidZip', file.name);
         const nameLength = view.getUint16(26, true), extraLength = view.getUint16(28, true);
         const payload = entry.start + 30 + nameLength + extraLength;
-        if (nameLength !== entry.nameBytes.length || payload + entry.compressed > entry.directoryOffset) throw scoreFail('scoreInvalidZip', file.name);
-        const name = new Uint8Array(await file.slice(entry.start + 30, entry.start + 30 + nameLength).arrayBuffer());
+        if (nameLength !== entry.nameBytes.length || payload + entry.compressed > entry.directoryOffset ||
+            (entry.method === 0 && entry.compressed !== entry.length)) throw scoreFail('scoreInvalidZip', file.name);
+        const name = header.subarray(30);
         if (name.some((value, index) => value !== entry.nameBytes[index]) || (!(entry.flags & 8) &&
             (view.getUint32(14, true) !== entry.crc || view.getUint32(18, true) !== entry.compressed || view.getUint32(22, true) !== entry.length))) throw scoreFail('scoreInvalidZip', file.name);
-        let stream = file.slice(payload, payload + entry.compressed).stream();
-        if (entry.method === 8) {
-            let decompressor;
-            try { decompressor = new DecompressionStream('deflate-raw'); }
-            catch (_) { throw scoreFail('scoreUnsupportedBrowser'); }
-            stream = stream.pipeThrough(decompressor);
-        }
-        const reader = stream.getReader(), chunks = [];
+        // scoreZipEntries has already bounded entry.length by SCORE_JSON_LIMIT.
+        const data = new Uint8Array(entry.length);
+        const reader = scoreEntryStream(file.slice(payload, payload + entry.compressed), entry).getReader();
         let length = 0;
         try {
             while (true) {
@@ -3900,19 +3924,15 @@
                 const { done, value } = await reader.read();
                 scoreCheck();
                 if (done) break;
+                if (length + value.length > data.length) throw scoreFail('scoreInvalidZip', file.name);
+                data.set(value, length);
                 length += value.length;
-                if (length > entry.length || length > SCORE_JSON_LIMIT) throw scoreFail('scoreLimit', file.name);
-                chunks.push(value);
             }
         } catch (error) {
             if (isUserStopError(error)) throw error;
             throw scoreFail('scoreInvalidZip', file.name);
         } finally { try { await reader.cancel(); } catch (_) {} }
-        if (length !== entry.length) throw scoreFail('scoreInvalidZip', file.name);
-        const data = new Uint8Array(length);
-        let at = 0;
-        for (const chunk of chunks) { data.set(chunk, at); at += chunk.length; }
-        if (await scoreCrc(data) !== entry.crc) throw scoreFail('scoreInvalidZip', file.name);
+        if (length !== entry.length || (entry.method === 0 && await scoreCrc(data) !== entry.crc)) throw scoreFail('scoreInvalidZip', file.name);
         let parsed;
         try { parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data)); }
         catch (_) { throw scoreFail('scoreInvalidData', entry.name); }
@@ -3942,7 +3962,7 @@
                 if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw scoreFail('scoreInvalidData');
                 if (i !== j && chains[i] !== chains[j]) add(inter, value);
             }
-            if (i % 64 === 0) { scoreCheck(); await sleep(0); }
+            if (i % 64 === 0) await scoreCheckpoint();
         }
         return { n_tokens: pae.length, n_atoms: atoms.length,
             plddt_mean: plddt.count ? scoreRound((plddt.sum + plddt.correction) / plddt.count, 2) : '',

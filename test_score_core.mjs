@@ -7,16 +7,21 @@ const source = readFileSync(new URL('./af3-auto-submitter.user.js', import.meta.
 const start = source.indexOf('    // --- Local score extraction:');
 const end = source.indexOf('    // --- End local score extraction.', start);
 assert(start > 0 && end > start, 'Score module boundaries changed');
+let now = 0, timerYields = 0;
 const context = vm.createContext({
   Blob, TextDecoder, Uint8Array, Uint32Array, DataView, ArrayBuffer,
+  performance: {now: () => now},
   downloadState: { stop: false },
   makeStoppedError: () => Object.assign(Error('stopped'), { isUserStop: true }),
   isUserStopError: error => !!error?.isUserStop,
-  sleep: () => new Promise(setImmediate),
+  sleep: () => { timerYields++; return new Promise(setImmediate); },
   t: (key, vars = {}) => key + ': ' + JSON.stringify(vars),
 });
-vm.runInContext(source.slice(start, end) + '\nglobalThis.core = {scoreRound,scoreCsv,scoreStructure,scoreOutputs,scoreBest,scoreCheck};', context);
+vm.runInContext(source.slice(start, end) + '\nglobalThis.core = {scoreRound,scoreCsv,scoreStructure,scoreOutputs,scoreBest,scoreCheck,scoreCrc};', context);
 const c = context.core;
+const stored = new Uint8Array(2 * 1024 * 1024 + 5);
+assert.equal(await c.scoreCrc(stored), 0x9087e138, 'CRC32 across block boundaries');
+assert.equal(timerYields, 1, 'Repeated CRC blocks within one time slice should share a single fallback timer');
 for (const [value, digits, expected] of [[1.125, 2, 1.12], [1.375, 2, 1.38], [2.675, 2, 2.67],
   [-1.125, 2, -1.12], [0.00005, 4, 0.0001], [0.10005, 4, 0.1001], [0, 4, 0]]) {
   assert.equal(c.scoreRound(value, digits), expected, `Python-compatible round(${value}, ${digits})`);
@@ -32,6 +37,7 @@ assert.equal(stats.n_tokens, 3);
 const monomer = await c.scoreStructure({pae: [[0,1],[1,0]], token_chain_ids: ['A','A'], atom_plddts: [90,80]});
 assert.equal(monomer.pae_inter_min, '');
 assert.equal(monomer.pae_inter_mean, '');
+assert.equal(timerYields, 1, 'Short computations within the same time slice should not start new timers');
 await assert.rejects(c.scoreStructure({pae: [[1,2],[1]], token_chain_ids: ['A','B']}), /scoreInvalidData/);
 assert.equal(c.scoreCsv([{job:'a,"b\nc', score:-1.25, clash:true, empty:null}], ['job','score','clash','empty']),
   '﻿job,score,clash,empty\r\n"a,""b\nc",-1.25,True,\r\n');
@@ -63,6 +69,8 @@ assert(standalone.outputs.find(output=>output.name==='all_scores.csv').text.incl
 assert.equal(standalone.outputs.find(output=>output.name==='all_scores_missing.csv').text.trim().split(String.fromCharCode(13,10)).length, 1);
 const noMissing = c.scoreOutputs([{name:'one.zip',rows:[row('wanted',.8)],pairs:[]}],{batches:[{jobs:[{name:'wanted',header:'wanted'}]}]});
 assert.equal(noMissing.outputs.at(-1).text,'﻿fasta_header,norm_key,n_jobs_found,n_fasta_copies\r\n', 'Empty missing table must replace stale findings');
-context.downloadState.stop = true;
+now += 20;
+context.scheduler = {yield: async () => { context.downloadState.stop = true; }};
+await assert.rejects(c.scoreCrc(stored), /stopped/, 'A stop received while yielded must interrupt CRC');
 assert.throws(() => c.scoreCheck(), /stopped/);
-console.log('PASS score core: Python rounding, single/multi-chain stats, CSV escaping, best selection, manifest matching, collisions and stop');
+console.log('PASS score core: CRC32, time slicing, Python rounding, single/multi-chain stats, CSV escaping, best selection, manifest matching, collisions and stop');

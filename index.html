@@ -1,485 +1,93 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AF3 Auto Submitter - 使用指南</title>
-    <style>
-        :root {
-            --primary-color: #1a73e8;
-            --bg-color: #f8f9fa;
-            --text-color: #202124;
-            --card-bg: #ffffff;
-            --success: #00e676;
-            --info: #2979ff;
-            --danger: #f44336;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            line-height: 1.6;
-            color: var(--text-color);
-            background-color: var(--bg-color);
-            margin: 0;
-            padding: 0;
-        }
-
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 40px 20px;
-        }
-
-        /* 头部样式 */
-        header {
-            text-align: center;
-            margin-bottom: 60px;
-        }
-
-        h1 {
-            font-size: 2.5rem;
-            margin-bottom: 10px;
-            color: #333;
-        }
-
-        .subtitle {
-            font-size: 1.2rem;
-            color: #5f6368;
-            margin-bottom: 12px;
-        }
-
-        .version-note {
-            font-size: 0.95rem;
-            color: #5f6368;
-            margin: 0 0 30px;
-        }
-
-        .install-actions {
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-
-        .install-btn {
-            display: inline-block;
-            background-color: var(--primary-color);
-            color: white;
-            padding: 12px 30px;
-            border-radius: 50px;
-            text-decoration: none;
-            font-weight: bold;
-            font-size: 1.1rem;
-            box-shadow: 0 4px 6px rgba(26, 115, 232, 0.3);
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-
-        .install-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 12px rgba(26, 115, 232, 0.4);
-        }
-
-        .secondary-btn {
-            background-color: #fff;
-            color: var(--primary-color);
-            border: 1px solid #d2e3fc;
-            box-shadow: none;
-        }
-
-        .secondary-btn:hover {
-            box-shadow: 0 4px 10px rgba(26, 115, 232, 0.18);
-        }
-
-        /* 章节通用样式 */
-        section {
-            background: var(--card-bg);
-            padding: 30px;
-            border-radius: 12px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
-            margin-bottom: 30px;
-        }
-
-        h2 {
-            border-bottom: 2px solid #f1f3f4;
-            padding-bottom: 10px;
-            margin-top: 0;
-            color: #444;
-        }
-
-        /* 功能网格 */
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 20px;
-            margin-top: 20px;
-        }
-
-        .feature-card {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 8px;
-            border-left: 4px solid var(--primary-color);
-        }
-
-        .feature-card h3 {
-            margin-top: 0;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .release-list {
-            margin: 0;
-            padding-left: 20px;
-        }
-
-        .release-list li {
-            margin: 8px 0;
-        }
-
-        /* 状态灯演示区 - 更新为网格布局 */
-        .status-demo {
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr; /* 三栏布局 */
-            gap: 15px;
-            margin: 15px 0;
-            padding: 20px;
-            background: #202124; /* 模拟暗色面板背景 */
-            border-radius: 8px;
-            color: #fff;
-            font-size: 0.95rem;
-        }
-        
-        .status-item {
-            position: relative;
-        }
-
-        .status-item:not(:first-child) {
-            border-left: 1px solid #444;
-            padding-left: 15px;
-        }
-
-        .status-desc {
-            font-size: 0.8rem;
-            color: #9aa0a6;
-            margin-top: 8px;
-            line-height: 1.4;
-        }
-        
-        .light {
-            display: inline-block;
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            margin-right: 5px;
-        }
-
-        /* 截图占位符 */
-        .screenshot-placeholder {
-            width: 100%;
-            height: 200px;
-            background-color: #e0e0e0;
-            border: 2px dashed #bbb;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #777;
-            border-radius: 8px;
-            margin: 20px 0;
-        }
-
-        code {
-            background-color: #f1f3f4;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-family: "Courier New", monospace;
-            color: #c7254e;
-        }
-
-        footer {
-            text-align: center;
-            color: #999;
-            font-size: 0.9rem;
-            margin-top: 50px;
-        }
-
-        /* 警告框 */
-        .alert {
-            background-color: #fff3cd;
-            color: #856404;
-            padding: 15px;
-            border-radius: 8px;
-            border-left: 5px solid #ffeeba;
-            margin-top: 20px;
-        }
-                /* 截图画廊样式 - 改为垂直排列 */
-        .screenshot-gallery {
-            display: flex;
-            flex-direction: column;
-            gap: 40px; /* 增加间距 */
-            margin-top: 30px;
-            max-width: 700px; /* 限制最大宽度，防止太大 */
-            margin-left: auto;
-            margin-right: auto;
-        }
-
-        .gallery-item {
-            text-align: center;
-        }
-
-        .gallery-item img {
-            width: 100%;
-            height: auto;
-            border-radius: 8px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
-            border: 1px solid #eee;
-            transition: transform 0.2s;
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AF3 Auto Submitter · 安装与使用</title>
+  <meta name="description" content="在 AlphaFold Server 中分批导入 FASTA、提交草稿、重跑失败任务，按日期选择结果并在本地汇总 CSV。">
+  <link rel="stylesheet" href="docs/guide.css">
 </head>
-<body>
-
-    <div class="container">
-        <header>
-            <h1>🤖 AF3 Auto Submitter</h1>
-            <p class="subtitle">AlphaFold Server 批量任务自动提交助手</p>
-            <p class="version-note">本 fork 正式版 5.0.14：FASTA 本地分批、草稿导入与历史核对、明确确认后提交预测、按日期勾选官网下载。移除脚本 ZIP 保存按钮；请把官网 ZIP 集中放入一个文件夹（推荐 results），点击“选择 ZIP 文件夹 / 提取 CSV…”。每次选择目录，先确认结构和 ZIP 路径，再解析指标及确认 CSV 覆盖；独立 ZIP 文件夹无需 manifest。已核实的日期结果仍显示批次编号。</p>
-            <p class="version-note">升级前请备份油猴脚本及脚本数据；在原已安装条目内更新并核对账号，不要先卸载旧脚本。新建条目不能保证继承原 GM 账号记录。</p>
-            <div class="install-actions">
-                <a href="https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js" class="install-btn" target="_blank" rel="noopener noreferrer">安装 / 更新 5.0.14 正式版</a>
-                <a href="https://github.com/huaaaajjj/af3-auto-submitter/tree/main" class="install-btn secondary-btn" target="_blank" rel="noopener noreferrer">查看正式源码</a>
-                <a href="https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/" class="install-btn secondary-btn">图文使用指南</a>
-            </div>
-            <p style="font-size: 0.9rem; margin-top: 10px; color: #888;">需要 Tampermonkey；请先备份并在原脚本条目内更新；禁用其他 AlphaFold 提交脚本，只启用一份</p>
-        </header>
-
-        <section>
-            <h2>🚀 核心功能</h2>
-            <div class="features-grid">
-                <div class="feature-card">
-                    <h3>📅 按日期应用勾选</h3>
-                    <p>按 Modified 日期查找 Completed 任务，确认倒序后越过开始日即结束，排序不确定时扫描所有分页。按天或逐项核对后应用到官网复选框；合并模式一次勾选全部，分开模式逐个勾选并提供“下一任务”。下载由你点击官网原生 Download；下载后集中放进 results 等文件夹，可独立选择目录提取 CSV。</p>
-                </div>
-                <div class="feature-card">
-                    <h3>🖐️ 可移动、可调尺寸</h3>
-                    <p>正文与主要控件放大到 14px；拖动标题栏移动，拖动右下角手柄调节大小。刷新后恢复位置和尺寸，窄屏或缩放时约束在视口内，内容可滚动查看。</p>
-                </div>
-                <div class="feature-card" style="border-left-color: var(--success);">
-                    <h3>🧠 自动切换 History 标签</h3>
-                    <p>点“提交草稿”就切到 Saved draft，点“重跑失败任务”就切到 Failed。即使选错或混选了标签，也可以直接点击功能按钮。</p>
-                </div>
-                <div class="feature-card" style="border-left-color: var(--info);">
-                    <h3>♻️ Failed 克隆重提</h3>
-                    <p>对 Failed 任务执行 Clone and reuse 后重新提交；Confirm 只点击一次，等待官网新的成功消息，未确认时停止并锁定。</p>
-                </div>
-                <div class="feature-card" style="border-left-color: #f44336;">
-                    <h3>🛡️ 启动前确认</h3>
-                    <p>列表刷新后会显示当前模式、识别到的任务数量和处理上限，确认后才会提交预测。</p>
-                </div>
-                <div class="feature-card" style="border-left-color: #9c27b0;">
-                    <h3>⏸️ 暂停 / 停止</h3>
-                    <p>可暂停后续操作或停止批次；已发送请求仍会等待确认，停止不能撤回请求。</p>
-                </div>
-                <div class="feature-card" style="border-left-color: #ff9800;">
-                    <h3>📋 完成汇总</h3>
-                    <p>批处理结束后会显示成功、跳过、失败数量，并列出跳过或失败任务的名称和原因。</p>
-                </div>
-                <div class="feature-card" style="border-left-color: #607d8b;">
-                    <h3>🌐 多语言界面</h3>
-                    <p>默认中文，同时支持 English、日本語、한국어、Español、Français，语言选择会自动保存。</p>
-                </div>
-                <div class="feature-card" style="border-left-color: #795548;">
-                    <h3>📝 分级日志与导出</h3>
-                    <p>展开后按 DEBUG / INFO / WARN / ERROR 筛选，包含关键步骤、文件数量及耗时；可导出全部保留日志。仅本页最近 500 条，刷新后清空；分享前检查账号、任务名和文件名。</p>
-                </div>
-            </div>
-        </section>
-
-        <section>
-            <h2>✨ 5.0.14 正式版更新重点</h2>
-            <ul class="release-list">
-                <li>5.0.14 新增“提交草稿”和“重跑失败任务”两个独立按钮。点击功能后，脚本会自动选择所需的 History 标签，等列表刷新后继续。切换中可以停止，账号变化、标签不可用或刷新超时也会停止操作。</li>
-                <li>5.0.13 每批右侧新增“⋯”菜单，可跳过失败批次、直接导入指定批次；从未导入不弹提醒，已保存或确认则显示旧账号与当前账号再确认。换账号重导保留原账号记录，同账号防重复上传不变。摘要按每批最近账号统计；含账号历史的目录请用 v5.0.13 或更新版打开。</li>
-                <li>5.0.12 返回历史首页超时采用中英文专用提示，保留已保存的导入确认，不再误报为“未确认或部分完成”；其他阶段的警告、导入状态及重复导入保护不变。</li>
-                <li>5.0.11 草稿历史完整扫描并检查同名记录后先保存核对结果，再返回首页；返回首页超时仍保留已核实的部分草稿，不提前猜认、不自动重复导入或提交预测。正式核对预算仍为 60 秒。</li>
-                <li>5.0.10 生成批次时自动创建与 manifest.json 同级的空 results/ 文件夹，用于存放官网手动下载的结果 ZIP；创建失败不标记生成完成，不自动下载或改动已有结果。</li>
-                <li>5.0.9 面板顶部新增全局“刷新”：同步已加载的官网账号、额度、任务模式与面板状态，并重读本地账户记录；保留输入、勾选和提交锁定，不重载网页、不扫描历史或启动任务。</li>
-                <li>5.0.8 账户页每天 23:00 UTC（北京时间 07:00）将旧实测记录显示为预计 30 个，待官网核实；关闭后下次打开补算，真实读取值与时间不变。跨日旧官网控件需更新才会重新记录；不改官网额度、不自动登录或提交。</li>
-                <li>5.0.7 日志分为 DEBUG / INFO / WARN / ERROR，可按级别筛选并一键导出全部保留日志。增加目录、ZIP 模型/链对/耗时、CSV 实际提交和官网选择步骤；保留最近 500 条及淘汰统计，刷新前请及时导出并在分享前脱敏。</li>
-                <li>5.0.6 本地提取显示阶段进度：扫描目录为不定进度，ZIP 解析和 CSV 写入分别按已完成文件数显示百分比。ZIP 解析 100% 不代表 CSV 保存完成；取消、失败、完成后保留真实汇总，不估算剩余耗时。</li>
-                <li>5.0.5 移除脚本 ZIP 保存按钮及说明；本地提取每次选择文件夹，先确认结构和 ZIP 清单再读取指标，写入前确认覆盖。推荐 results，独立 ZIP 目录无需清单；原 ZIP、输入和 manifest 不变。</li>
-                <li>5.0.4 日期标题标注已核实的分批编号和匹配数，同日多批分别列出；未匹配时只显示日期和任务数。无匹配提示区分账号、导入确认、缺少 ID 和已绑定 ID 不匹配，不按名称猜认。</li>
-                <li>5.0.3 按钮操作出错时高亮提示文字并闪烁三次；系统开启「减少动态效果」时仅高亮。</li>
-                <li>5.0.2 修复历史核对漏读原生菜单任务 ID，恢复当前批次选择；草稿逐条入库使用完整核对预算，成功提交后的停止会等待草稿刷新再结束，异常仍锁定。标题左侧“− / +”临时收起、展开面板，运行中保留停止控件。</li>
-                <li>保留详细日志：历史核对/导入记录账号、筛选、每页数量、读取的名称与行数，逐批记录已确认数、同名消歧数和未确认数；按日期查找记录起止条件与匹配结果；停止时记录原因。当前日志保留最近 500 条，支持分级筛选和本地文本导出。</li>
-                <li>保留同名旧任务的历史核对消歧：同名多条记录时，按已绑定任务 ID 或本次运行保存/提交后产生的唯一记录确定本批任务；本次已发送保存且脚本确认提交过同名任务时，Completed 等历史可确认导入并统计完成，无法唯一确定时仍停止。保留每页 100 个扫描，确认列表刷新后开始扫描，结束后保留 100；切换失败或页面条件变化时安全停止。保留官网翻页占位行和空草稿列表识别修复。脚本与更新元数据同步升版，可通过 Tampermonkey 检查更新升级。</li>
-                <li>保留官网历史核对进度条，显示已扫描页数、记录数和稳定总数下的百分比；总数未知时显示不定进度。账号未识别、搜索未清空及页面条件变化时分别提示具体停止原因，核对结束保留结果。</li>
-                <li>FASTA 不再需要蛋白链模式：每个 &gt;名称 作为任务名，后续每个非空序列行是一条蛋白链，下一个 &gt; 开始新任务。只生成蛋白，每 30 个任务分一批；链不拼接、不自动拆肽，长链不要手动折行。输出 FASTA 保留完整链行，旧清单继续按原 JSON 恢复，输入错误不静默跳过。</li>
-                <li>明确确认后才通过原生 Upload JSON 上传校验并保存草稿，不启动预测；核对全部名称和全绿状态，单击一次保存，再跨页确认草稿。manifest 记录逐批尝试、账号、时间、错误和逐任务导入/预测状态，结果不明时停止且不自动重导，已有目录可校验恢复；清单用版本检查和独占写入拒绝旧页面覆盖新记录，生成前检查大小及批次数上限。</li>
-                <li>应用勾选只解析可能匹配目标的行及实际已勾选项，不再逐一读取无关旧任务的菜单。目标均有唯一 ID，且核验数与稳定的官网跨页勾选总数一致时提前结束；缺少唯一 ID 时仍遍历页面核对同名同时间歧义，不依赖日期排序，不跳过旧选择清理或勾选前后的身份核验。</li>
-                <li>当前账号移到顶部“AF3 自动助手”旁边，不再占正文一行；窄面板自动换行，最多显示两行，悬停查看完整内容，保留实时更新和固定标题导航。</li>
-                <li>下载匹配任务按日期默认折叠：日期标题保留任务数量和按天勾选，点击日期或使用键盘展开、收起当天明细。折叠不改变已选任务或逐个下载队列；全选、清空选择和应用仍包含收起的任务，切换语言保留展开日期。</li>
-                <li>草稿本次数量不再受每页行数限制：输入 30 即以 30 为处理上限，等待官网成功通知和列表刷新后继续处理自动补入的草稿；加载空表不算耗尽，草稿用完时提前结束。确认框区分当前页行数与本次上限；Failed 重跑仍限当前页，不增加提交重试。</li>
-                <li>修复油猴隔离环境的窗口对象无法传入 MouseEvent.view、导致草稿提交首次点击前中断的问题；共享点击函数同时覆盖失败任务重跑。保留鼠标事件链、单次提交和官网成功通知确认，不增加提交重试。</li>
-                <li>按日期查找只为范围内任务读取唯一 ID；未搜索的官网默认 Modified 倒序列表或明确的 Modified 降序，在越过开始日后停止翻页并返回首页。起止当天均包含，不跳过开始日的其他任务。</li>
-                <li>搜索结果没有明确倒序标记、其他排序、通用表格、日期无法识别或顺序异常时继续全量扫描，避免漏选；未知日期数量只统计已扫描页面。应用勾选及逐个队列的完整身份核验不变。</li>
-                <li>真实官网的任务行可能没有结果链接：没有行内 ID 时，只打开该行原生三点菜单，读取 Open results 中的任务 ID，再关闭自己的菜单；不点击菜单项或触发下载。同名同时间任务分别保留，应用和逐个切换时重新核对身份。</li>
-                <li>菜单读取期间请勿同时操作官网。已有菜单或对话框打开、菜单归属改变、读取期间任务行替换、账号或筛选变化时停止，不接管用户菜单；停止后仍清理自己打开的菜单。勾选后官网重建同一任务行时，重新读取候选行的菜单 ID，确认唯一一致后再继续，不读取已脱离页面的旧复选框。</li>
-                <li>查找失败或结果为空时禁用“全选 / 清空选择”，保留真实原因，不再覆盖为“匹配 0 个”。</li>
-                <li>现代化浅色面板：蓝墨文字、青绿色主操作和卡片分区；顶部标题与导航固定，正文独立滚动。提交数量有可见标签，下载按日期查找、核对任务、选择方式并应用排列，任务名称和 Modified 时间分行显示。账户页先显示已保存记录，再显示添加/编辑表单。</li>
-                <li>账号目录改存 Tampermonkey 本机脚本存储，普通窗口和 InPrivate 共用账号、备注与额度记录。首次运行会合并当前窗口旧有的官网本地记录；升级后先在普通窗口打开一次官网以导入原有全部账号。要在 InPrivate 共用并保留目录，请允许 Tampermonkey 在 InPrivate 中运行，并将 Tampermonkey 设置 &gt; Security &gt; Store data in incognito mode 设为 Permanent。登录 Cookie 仍由 Edge 隔离，不保存密码或登录会话。</li>
-                <li>无痕入口通过 Tampermonkey 直接打开 https://alphafoldserver.com/，由你在官网操作登录。所有 InPrivate 窗口共用临时 Cookie 会话；关闭全部窗口可从空会话重新登录。</li>
-                <li>修复早期版本更新后面板消失：账户页改用 DOM 节点构建，兼容官网 Trusted Types 限制。更新后刷新官网即可恢复，已有本地账户记录和面板设置保留。</li>
-                <li>新增账户管理页面：自动记录当前账号，也可手动添加邮箱、保存备注、编辑和移除本地记录；当前账号置顶标记。</li>
-                <li>额度变更时自动记录，持续可读时每分钟更新记录时间，也可手动“记录当前额度”。当日记录显示上次读取及时间，跨过每日 23:00 UTC 后显示预计 30 个（待官网核实）；未知额度不记为零，预览额度不写入账户记录。</li>
-                <li>通过官网的登录入口完成登录后，面板重新读取邮箱与额度。登录后请核对当前邮箱。</li>
-                <li>切换账号后清除旧下载结果和逐个选择队列；已识别账号在提交中变化时停止并锁定启动，避免继续处理。</li>
-                <li>顶部“AF3 自动助手”旁显示当前账号邮箱，页面中的账号信息变化后同步更新；未登录、缺失或存在歧义时显示“未识别”。窄面板自动换行，最多显示两行，完整内容可悬停查看。</li>
-                <li>面板上方是提交任务，下方是下载任务，均不折叠；匹配任务按日期默认折叠，点击日期展开或收起；日期前的复选框仍可按天勾选，折叠不改变选择。</li>
-                <li>导入批次和提交草稿自动切换到 Saved draft，重跑失败任务切换到 Failed。查找任务、选择当前批次、应用勾选和“下一任务”自动切换到 Completed。</li>
-                <li>按日期查找任务：起止日期均包含当天，同一天可单独筛选；可按天或逐项核对，再应用到官网勾选。</li>
-                <li>保留合并 ZIP / 分开下载两种方式：合并时一次应用全部勾选；分开时每次只选一个任务，并提供“下一任务”。这两种勾选方式的下载均由用户点击官网原生 Download；脚本不再提供单独的 ZIP 保存操作。</li>
-                <li>应用选择会替换官网已有勾选；官网合并 ZIP 最多 50 个任务，超过时需自行调整，不自动拆批。</li>
-                <li>核对历史时保留已选的有效状态，自动排除 Examples。没有选中有效状态时，脚本会选中所有可用的非示例状态。</li>
-                <li>默认中文界面，并提供 6 种语言选择。</li>
-                <li>拖动标题栏移动面板，拖动右下角手柄调整尺寸；位置与尺寸会在本地保存。</li>
-                <li>实时显示官网 Remaining jobs，预览时优先读取预览额度；无法识别时明确提示。</li>
-                <li>面板标题 17px、分区标题 15px、日期输入与主要操作 14px，辅助说明 12px；窄面板日期自动排成一列。六种语言均检查窄屏横向溢出与操作可达性，保留可见键盘焦点及日志展开状态。</li>
-                <li>拖动面板不再产生无用日志，日志只记录关键运行事件。</li>
-                <li>移除了常驻进度框，改为运行结束后弹出清晰汇总。</li>
-                <li>汇总中会列出最多 5 个跳过或失败任务，方便非技术用户定位问题。</li>
-            </ul>
-        </section>
-
-        <section>
-            <h2>📖 使用指南</h2>
-            
-            <h3>1. 观察面板状态</h3>
-            <p>右侧面板会显示当前列表的状态。即使显示“待机中”，也可以直接点需要的功能。</p>
-
-            <div class="status-demo">
-                <!-- 红灯：待机 -->
-                <div class="status-item">
-                    <span class="light" style="background: var(--danger); box-shadow: 0 0 5px var(--danger);"></span>
-                    <span style="color: #ef5350; font-weight: bold;">😴 待机中</span>
-                    <div class="status-desc">
-                        点击功能后，脚本会自动切换<br>
-                        History 标签并等待列表刷新。
-                    </div>
-                </div>
-
-                <!-- 绿灯：草稿模式 -->
-                <div class="status-item">
-                    <span class="light" style="background: var(--success); box-shadow: 0 0 5px var(--success);"></span>
-                    <span style="color: var(--success); font-weight: bold;">🟢 提交草稿</span>
-                    <div class="status-desc">
-                        当前列表只显示 Saved draft。<br>
-                        可以核对并提交草稿。
-                    </div>
-                </div>
-
-                <!-- 蓝灯：重跑模式 -->
-                <div class="status-item">
-                    <span class="light" style="background: var(--info); box-shadow: 0 0 5px var(--info);"></span>
-                    <span style="color: var(--info); font-weight: bold;">🔵 失败重跑</span>
-                    <div class="status-desc">
-                        当前列表只显示 Failed。<br>
-                        可以核对并重跑失败任务。
-                    </div>
-                </div>
-            </div>
-
-            <h3>2. 运行流程</h3>
-            <ol>
-                <li>核对账号和可用额度，按需用 <code>Search History</code> 限定任务范围。官网复选框不限定提交范围。</li>
-                <li>填写本次处理上限。点<strong>提交草稿</strong>会自动选择 <code>Saved draft</code>，点<strong>重跑失败任务</strong>会自动选择 <code>Failed</code>。</li>
-                <li>等列表刷新，核对运行摘要中的模式、列表行数和处理上限，再确认提交。</li>
-                <li><strong>保持前台：</strong> 脚本运行期间，请勿关闭页面或最小化浏览器，这可能会导致模拟点击失效。</li>
-                <li><strong>查看结果：</strong> 结束后会弹出完成汇总；如果有跳过或失败，可以展开日志查看原因。</li>
-            </ol>
-
-            <h3>3. 按日期勾选，再用官网下载</h3>
-            <ol>
-                <li>按需填写 <code>Search History</code>。查找时脚本自动切换到 <code>Completed</code>。官网按修改时间倒序排列时，扫描会在越过开始日期后提前结束。排序不确定时会遍历所有分页。查找会保留官网已有勾选。</li>
-                <li>在面板下方常驻的“下载任务”区域，选择开始、结束日期，再点<strong>查找任务</strong>。按官网 <code>Modified</code> 显示日期筛选，包含起止当天；填写同一天即可选择一天。</li>
-                <li>结果按日期默认折叠，点击日期查看当天明细；已打开批次目录时，标题显示核实后的“第几批”和匹配数，同日多批分别标注，未匹配时不附加说明；日期前复选框按天勾选，展开后可逐项核对，也可点<strong>全选</strong>或<strong>清空选择</strong>。折叠不改变勾选或逐个下载队列。没有行内 ID 时会逐行打开原生三点菜单、读取 <code>Open results</code> 中的 ID，再关闭自己的菜单；不激活菜单项。同名同时间的不同 ID 任务分别保留。日期无法识别的任务不纳入结果，身份冲突或菜单无法安全读取时停止；查找失败或为空时保留原始提示。</li>
-                <li>选择<strong>合并一个 ZIP（官网最多 50 个）</strong>或<strong>分开下载（逐个勾选）</strong>，再点<strong>应用到官网勾选</strong>并确认替换提示。合并模式勾选全部已核对任务，分开模式每次只勾选一个任务，均<strong>只应用勾选，不发起下载</strong>。</li>
-                <li>合并模式：手动点击官网原生批量 <code>Download</code>。分开模式：核对面板显示的当前任务名称、Modified 时间与序号，手动点击官网原生 <code>Download</code>，完成后点<strong>下一任务</strong>切换勾选，再手动下载。到最后一个任务时“下一任务”禁用。也可直接使用官网任务行的 <code>Download</code>。</li>
-                <li>下方下载区域显示<strong>待机 / 就绪 / 运行中</strong>，仅选中 Completed 时显示下载就绪。上方提交区域独立显示状态。点<strong>停止</strong>可中断查找或应用选择。应用中停止或出错可能留下部分勾选，请先核对官网复选框。</li>
-                <li>手动下载后，请在浏览器下载列表核对文件保存情况。浏览器询问时，按需允许官网的多个文件下载。</li>
-            </ol>
-            <p><strong>“应用到官网勾选”和“下一任务”会替换官网原有选择。</strong>合并模式可以应用超过 50 个任务，但官网合并 ZIP 每次最多 <strong>50 个任务</strong>；应用时会提示此限制，请自行减少官网勾选后再下载。这两个勾选操作不点击行下载或批量下载，也不自动拆批或在本地打包；请自行把官网下载文件集中放入 results 等目录。“下一任务”仅切换勾选，不检测文件是否下载成功。</p>
-            <p>下载方式保存在当前浏览器本地。分开下载队列只在当前页面有效。如果只改了 History 状态，点“下一任务”会自动切回 <code>Completed</code>，核对原勾选后继续。刷新、重新查找、修改日期、搜索、排序、每页数量或切换账号后，需要重新查找并核对。改变面板选择、下载方式或官网复选框后，请重新应用勾选。停止或出错不会推进队列，停止后可重新应用，出错后需重新查找。</p>
-            <p>查找和应用选择期间保持页面打开，不要修改官网搜索、筛选、排序或每页数量；需要调整时先停止，再重新查找。应用完成后，可在官网调整勾选并手动下载。</p>
-
-            <h3>4. 选择本地 ZIP 文件夹并提取 CSV</h3>
-            <ol>
-                <li>先用官网 Download 下载结果，集中放进一个文件夹（推荐 <code>results/</code>），无需解压。脚本不修改浏览器下载位置。</li>
-                <li>点<strong>选择 ZIP 文件夹 / 提取 CSV…</strong>，每次都由你选择目录。已授权的 results 可作为默认位置；否则浏览器记住上次位置，首次需自行选择。独立 ZIP 文件夹不要求 manifest、登录账号或官网扫描。</li>
-                <li>递归扫描目录结构和 ZIP 路径，确认后才读取 ZIP 内容。取消预览不会解析或写文件。超过 60 个路径时明示未展示的数量，仍扫描全部受支持条目。</li>
-                <li>本地计算最佳模型、全部模型、链对、pLDDT 和跨链 PAE。每包报告放在对应 ZIP 旁；all_scores.csv、all_scores_all_models.csv、all_scores_missing.csv 放在所选目录根。有关联清单才按清单顺序统计缺失；无清单不虚构“无缺失”。</li>
-                <li>提取按钮下方可查看阶段进度：扫描总量未知时不显示百分比；ZIP 解析和 CSV 写入分别按完成数显示进度，写入成功关闭后才计数。ZIP 阶段 100% 后仍需确认并保存 CSV。</li>
-                <li>解析成功后另行确认 CSV 覆盖路径。停止或失败保留已提交 CSV，不计未完成文件；原 ZIP、输入和 manifest 不改。</li>
-            </ol>
-            <p>普通单卷、非 ZIP64 的 stored/deflate ZIP 需要新版 Edge/Chrome。格式、CRC、JSON、匹配冲突或资源超限会停止，未完整解析前不写报告。详细限制见 <a href="README.md">README</a>。</p>
-
-            <h3>5. 查看并导出操作日志</h3>
-            <ol>
-                <li>展开底部“日志”，按需筛选 DEBUG（调试）、INFO（信息）、WARN（警告）、ERROR（错误）。完整时间使用 UTC，错误不依赖颜色区分。</li>
-                <li>点击“导出全部日志”，浏览器保存 UTF-8 文本。导出全部保留级别，不受当前筛选限制；仅手动点击时创建本地下载。</li>
-                <li>日志包含目录扫描、每个 ZIP 的模型/链对数量与解析耗时、CSV 成功提交和最终结果，不把开始写入当作已保存。取消与正常停止为警告，真实失败为错误。</li>
-                <li>只保留当前页最近 500 条，超限显示淘汰数量；刷新/关闭会清空。完整链接省略，但账号、任务名、文件名可能仍在日志中，分享前请脱敏。</li>
-            </ol>
-
-            <!-- 上游界面参考截图 -->
-            <div class="screenshot-gallery">
-                <div class="gallery-item">
-                    <img src="./init.png" alt="待机初始状态">
-                    <p>1. 待机状态（旧版界面）</p>
-                </div>
-                <div class="gallery-item">
-                    <img src="./saved_draft.png" alt="批量提交模式">
-                    <p>2. 草稿提交模式 (绿灯)</p>
-                </div>
-                <div class="gallery-item">
-                    <img src="./failed.png" alt="失败重跑模式">
-                    <p>3. 失败重跑模式 (蓝灯)</p>
-                </div>
-            </div>
-        </section>
-
-        <section>
-            <h2>⚠️ 免责声明 & 常见问题</h2>
-            <p>维护者本地验证：以下合成页面检查不使用登录资料，也不访问 AlphaFold 或下载真实任务结果。</p>
-            <pre><code>node --check af3-auto-submitter.user.js
-python -I -X utf8 test_release.py
-python -I -X utf8 test_submission.py
-python -I -X utf8 test_download.py
-python -I -X utf8 test_fasta.py
-python -I -X utf8 test_select_batch.py
-python -I -X utf8 test_score_extraction.py
-node test_score_core.mjs
-git diff --check</code></pre>
-            <div class="alert">
-                <strong>配额不足：</strong> 额度以官网为准；不足时停止，无法识别时不当作 0。请先核对官网状态，不要靠反复启动解决。
-            </div>
-            <div class="alert">
-                <strong>浏览器权限：</strong> 使用 Chrome 或 Edge 时，请确认 Tampermonkey 有权限在 <code>alphafoldserver.com</code> 上运行，相关扩展权限和后台运行权限没有被关闭。
-            </div>
-            <div class="alert">
-                <strong>面板不显示：</strong> 请确认本 fork 的 v5.0.14 或更新版已安装且只启用一份，然后刷新 <code>https://alphafoldserver.com/</code>。访问 <code>www.alphafoldserver.com</code> 时也需相应站点权限。
-            </div>
-            <ul>
-                <li><strong>关于失败重跑：</strong> 脚本通过点击 "Clone and reuse" 实现重跑。该过程会产生页面跳转，速度较慢，请耐心等待脚本“补刀”。</li>
-                <li><strong>如果锁定或卡住：</strong> 先查看官网提示、面板日志及历史记录，核对任务和剩余额度。不要手动重复点击 Confirm。</li>
-                <li><strong>测试新版：</strong> 正式安装、检查更新和下载均来自本 fork 的 main；请只启用一份。提交结果不确定时，先查看官网历史记录和面板日志，不要手动重复点击 Confirm。</li>
-            </ul>
-        </section>
-
-        <footer>
-            <p>AF3 Auto Submitter 5.0.14 · 本 fork huaaaajjj/af3-auto-submitter · 原作者 Jiang Siyuan / 上游来源 · MIT 许可证</p>
-        </footer>
+<body id="top">
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="masthead">
+    <div class="wrap bar">
+      <a class="brand" href="#top">AF3 Auto Submitter</a>
+      <nav aria-label="主导航">
+        <a href="#install">安装</a>
+        <a href="docs/tutorial/index.html">使用指南</a>
+        <a href="https://github.com/huaaaajjj/af3-auto-submitter">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap spread">
+        <div>
+          <a class="version" href="https://github.com/huaaaajjj/af3-auto-submitter/releases">v5.0.15 · 查看更新记录 ↗</a>
+          <h1>AlphaFold Server<br><span>批量任务助手</span></h1>
+          <p class="intro">将 FASTA 分批保存为草稿，核对后提交预测。下载结果后，在浏览器里把多个 ZIP 汇总成一张 CSV 表。</p>
+          <div class="actions">
+            <a class="button" href="https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js">安装或更新脚本</a>
+            <a class="more" href="docs/tutorial/index.html">查看图文指南 →</a>
+          </div>
+          <p class="small">适用于桌面版 Edge 和 Chrome，需先安装 <a href="https://www.tampermonkey.net/">Tampermonkey</a>。</p>
+        </div>
+        <figure class="preview">
+          <img src="docs/tutorial/images/panel-submit.png" width="908" height="814" alt="AF3 自动助手面板上方显示当前账号和额度，下方可选择提交草稿或重跑失败任务">
+          <figcaption>本地模拟界面，首次使用建议将「本次数量」设为 1。</figcaption>
+        </figure>
+      </div>
     </div>
 
+    <section id="install" class="wrap band" aria-labelledby="install-title">
+      <div>
+        <h2 id="install-title">首次安装</h2>
+        <a class="more" href="docs/tutorial/index.html#upgrade">从旧版升级 →</a>
+      </div>
+      <ol class="steps">
+        <li>安装 <a href="https://www.tampermonkey.net/">Tampermonkey</a>，允许扩展在 AlphaFold Server 运行。</li>
+        <li>点击<a href="https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js">安装正式版脚本</a>，在扩展页面确认。只启用一份 AF3 脚本。</li>
+        <li>登录 <a href="https://alphafoldserver.com/">AlphaFold Server</a>，关闭网页自动翻译并刷新。检查「AF3 自动助手」面板顶部的账号和版本。</li>
+      </ol>
+    </section>
+
+    <section class="wrap band" aria-labelledby="path-title">
+      <div>
+        <h2 id="path-title">按需查阅</h2>
+        <p class="small">已有草稿或结果的用户可直接跳到对应步骤。</p>
+      </div>
+      <nav class="paths" aria-label="按任务选择教程">
+        <a href="docs/tutorial/index.html#fasta"><strong>准备 FASTA</strong><span>检查链数，生成本地批次</span></a>
+        <a href="docs/tutorial/index.html#import"><strong>导入草稿</strong><span>确认上传范围，核对保存记录</span></a>
+        <a href="docs/tutorial/index.html#submit"><strong>提交或重跑</strong><span>用搜索限定范围，检查剩余额度</span></a>
+        <a href="docs/tutorial/index.html#resume"><strong>继续上次的任务</strong><span>打开原批次目录，恢复进度</span></a>
+        <a href="docs/tutorial/index.html#downloads"><strong>下载已完成的结果</strong><span>按修改日期查找，手动点击 Download</span></a>
+        <a href="docs/tutorial/index.html#csv"><strong>汇总本地 ZIP</strong><span>读取文件夹和子目录，导出 CSV</span></a>
+        <a href="docs/tutorial/index.html#faq"><strong>排查常见问题</strong><span>处理超时、锁定、匹配失败和权限问题</span></a>
+      </nav>
+    </section>
+
+    <section class="wrap band" aria-labelledby="before-title">
+      <h2 id="before-title">上传和提交前</h2>
+      <div>
+        <p>生成批次和提取 CSV 在本地完成。导入草稿时，脚本会把序列发送给官网校验。请确认有权提交这些数据，并遵守官网的使用规则。</p>
+        <p><strong>确认提交或重跑后会消耗预测额度。</strong>官网的复选框只控制下载选择。提交前请用 <code>Search History</code> 筛出目标任务，核对运行摘要。若结果不明，先查官网历史和日志。</p>
+      </div>
+    </section>
+  </main>
+  <footer class="credits" id="credits">
+    <div class="wrap band">
+      <h2>致谢</h2>
+      <div>
+        <p>感谢 <a href="https://github.com/siyuanj">Jiang Siyuan（@siyuanj）</a> 开源原项目 <a href="https://github.com/siyuanj/af3-auto-submitter">siyuanj/af3-auto-submitter</a>。本分支沿用了原作的批量提交、失败任务重跑和运行控制，并加入分批导入、历史核对与结果汇总。</p>
+        <nav aria-label="项目链接">
+          <a href="https://github.com/huaaaajjj/af3-auto-submitter/blob/main/README.md">README</a>
+          <a href="https://github.com/huaaaajjj/af3-auto-submitter/blob/main/LICENSE">MIT 许可证</a>
+          <a href="https://github.com/huaaaajjj/af3-auto-submitter/issues">反馈问题</a>
+          <a href="#top">返回顶部 ↑</a>
+        </nav>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>

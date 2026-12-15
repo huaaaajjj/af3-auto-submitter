@@ -47,6 +47,27 @@ def mutate(data, kind):
     if kind == 'crc':
         payload = 30 + struct.unpack_from('<H', data, 26)[0] + struct.unpack_from('<H', data, 28)[0]
         data[payload + 5] ^= 1
+    elif kind in ('deflate-crc', 'deflate-short', 'deflate-long', 'deflate-truncated', 'deflate-extra'):
+        # Keep both headers consistent so the stream itself must detect the error.
+        last = data.rindex(b'PK\x01\x02')
+        local = struct.unpack_from('<I', data, last + 42)[0]
+        crc, compressed, length = struct.unpack_from('<III', data, last + 16)
+        if kind == 'deflate-crc':
+            crc ^= 1
+        elif kind == 'deflate-short':
+            length -= 1
+        elif kind == 'deflate-long':
+            length += 1
+        elif kind == 'deflate-truncated':
+            compressed -= 1
+        else:
+            # Include a matching gzip footer inside the ZIP payload. Extra bytes must fail.
+            data[central:central] = struct.pack('<II', crc, length)
+            last += 8
+            compressed += 8
+            struct.pack_into('<I', data, len(data) - 6, central + 8)
+        for offset in (local + 14, last + 16):
+            struct.pack_into('<III', data, offset, crc, compressed, length)
     elif kind == 'encrypted':
         struct.pack_into('<H', data, central + 8, struct.unpack_from('<H', data, central + 8)[0] | 1)
     elif kind == 'zip64':
@@ -87,6 +108,7 @@ FIXTURES = {name: base64.b64encode(data).decode('ascii') for name, data in {
     'flat': make_zip(change=flat_entries),
     'bzip': make_zip(compression=zipfile.ZIP_BZIP2), 'duplicate': make_zip(3),
     'crc': mutate(make_zip(compression=zipfile.ZIP_STORED), 'crc'),
+    **{kind: mutate(make_zip(), kind) for kind in ('deflate-crc', 'deflate-short', 'deflate-long', 'deflate-truncated', 'deflate-extra')},
     'encrypted': mutate(make_zip(), 'encrypted'), 'zip64': mutate(make_zip(), 'zip64'),
     'local-name': mutate(make_zip(), 'local-name'),
     'traversal': make_zip(change=lambda entries: entries.update({'../escape.json': {}})),
@@ -172,8 +194,8 @@ const inputJson=JSON.stringify(records.map(name=>({name,sequences:sequences.map(
 const inputFasta=records.map(name=>'>'+name+'\n'+sequences.join('\n')).join('\n')+'\n';
 batch.put('synthetic_part001.json',inputJson);batch.put('synthetic_part001.fasta',inputFasta);
 const bytes=key=>Uint8Array.from(atob(zipFixtures[key]),char=>char.charCodeAt(0));
-let primary='one';
-for(const key of ['stored','flat','bzip','crc','encrypted','zip64','local-name','traversal','bad-json','bad-summary','bad-full','missing-full','null-iptm','duplicate'])if(id==='score-'+key)primary=key;
+const fixture=id.slice('score-'.length);
+const primary=Object.hasOwn(zipFixtures,fixture)?fixture:'one';
 results.put('folds_one.zip',bytes(primary));results.put('protein_B__1234.zip',bytes('two'));
 if(id==='score-empty')results.files.clear();
 if(id==='score-corrupt')results.put('folds_one.zip',new Uint8Array([80,75,3,4,0]));
@@ -253,6 +275,14 @@ async function table(name){
  }
  if(id==='score-no-picker')window.showDirectoryPicker=undefined;
  if(id==='score-no-decompressor')window.DecompressionStream=undefined;
+ if(id==='score-stop-inflate'){
+  const read=ReadableStreamDefaultReader.prototype.read;
+  ReadableStreamDefaultReader.prototype.read=async function(){
+   const chunk=await read.call(this);
+   if(!chunk.done){ReadableStreamDefaultReader.prototype.read=read;fs.stoppedInStream=true;ui('download-stop').click()}
+   return chunk;
+  };
+ }
  const inputBefore=new Map(batch.files),zipBefore=new Map([...results.files].filter(([name])=>name.endsWith('.zip')));
  manifestText=await batch.files.get('manifest.json').text();
  if(id==='score-lock')await new Promise(ready=>navigator.locks.request('af3-score-extraction',async()=>{ready();await new Promise(resolve=>fs.unlock=resolve)}));
@@ -286,6 +316,8 @@ async function table(name){
   if(id==='score-output-change')assert(await output.files.get('all_scores.csv').text()==='new external CSV','Overwrote a concurrently changed output');
   if(['score-cancel','score-write-denied','score-close-denied','score-stop-write'].includes(id))assert(await output.files.get('all_scores.csv').text()==='old CSV sentinel','Failed write overwrote old CSV');
   assert(!status.includes('Saved 7 CSV'),'Failure reported full success');
+  if(id==='score-crc'||id.startsWith('score-deflate-'))assert(status.includes('CRC-mismatched ZIP')&&fs.confirms.length===1,'Invalid stream reached write confirmation or failed for another reason: '+status);
+  if(id==='score-stop-inflate')assert(fs.stoppedInStream&&fs.confirms.length===1,'Did not stop during decompression');
   if(partial)assert(status.includes('Saved 1 CSV'),'Partial close count missing');
   if(id==='score-stop-cleanup-failure')assert(status.includes('Could not remove'),'Cleanup failure was masked as a cancellation');
   if((id.startsWith('score-stop')&&id!=='score-stop-cleanup-failure')||id==='score-cancel'||id==='score-picker-cancel'||id==='score-scan-cancel'||id==='score-picker-stop')assert(/cancel|stop/i.test(status),'Cancellation not reported');
@@ -318,7 +350,7 @@ async function table(name){
   assert(logRows.some(n=>n.dataset.level==='debug'&&n.textContent.includes('ZIP parsed')&&n.textContent.includes('models')&&n.textContent.includes('ms')),'ZIP parse details/timing are missing from DEBUG logs');
   assert(logRows.filter(n=>n.dataset.level==='info'&&n.textContent.includes('CSV committed')).length===fs.commits.length,'Committed-CSV logs disagree with actual closed files');
  }
- if(['score-cancel','score-picker-cancel','score-picker-stop','score-scan-cancel','score-stop-read','score-stop-write','score-stop-close'].includes(id))assert(logRows.some(n=>n.dataset.level==='warn'&&/cancel|stop/i.test(n.textContent))&&!logRows.some(n=>n.dataset.level==='error'),'Normal stop/cancellation logged as an error');
+ if(['score-cancel','score-picker-cancel','score-picker-stop','score-scan-cancel','score-stop-read','score-stop-inflate','score-stop-write','score-stop-close'].includes(id))assert(logRows.some(n=>n.dataset.level==='warn'&&/cancel|stop/i.test(n.textContent))&&!logRows.some(n=>n.dataset.level==='error'),'Normal stop/cancellation logged as an error');
  if(id.includes('cleanup-failure'))assert(logRows.some(n=>n.dataset.level==='error'&&n.textContent.includes('Could not remove')),'Cleanup failure did not reach ERROR logs');
  assert(fs.writers.every(mode=>mode==='exclusive'),'Non-exclusive CSV writer');
  assert(state.transportCalls.length===0&&state.downloads.length===0&&state.bulkDownloads.length===0&&state.submits===0&&state.clones===0&&state.deletes===0&&state.nativeCheckboxClicks===0,'Extraction performed a website action');
@@ -331,6 +363,7 @@ SCENARIOS = [
     'score-progress', 'score-local-manifest', 'score-local-manifest-invalid', 'score-cleanup-failure', 'score-stop-cleanup-failure', 'score-picker-stop', 'score-reentry', 'score-preview-change', 'score-duplicate-basenames', 'score-standalone', 'score-nested', 'score-unrelated-open', 'score-scan-cancel', 'score-picker-default', 'score-extract', 'score-stored', 'score-flat', 'score-reuse', 'score-reuse-no-picker', 'score-existing', 'score-cancel',
     'score-picker-cancel', 'score-picker-denied', 'score-no-picker', 'score-no-decompressor',
     'score-missing-results', 'score-bad-manifest', 'score-empty', 'score-corrupt', 'score-crc',
+    'score-deflate-crc', 'score-deflate-short', 'score-deflate-long', 'score-deflate-truncated', 'score-deflate-extra', 'score-stop-inflate',
     'score-encrypted', 'score-zip64', 'score-local-name', 'score-traversal', 'score-duplicate', 'score-bzip',
     'score-bad-json', 'score-bad-summary', 'score-bad-full', 'score-missing-full', 'score-null-iptm',
     'score-stop-read', 'score-stop-write', 'score-stop-close', 'score-write-denied', 'score-close-denied',
