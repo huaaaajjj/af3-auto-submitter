@@ -347,7 +347,7 @@ async function checkPanelUi(){
   const workspace=root().querySelector('.af3-workspace');
   assert(workspace,'Scrollable panel workspace is missing');
   const controls={
-    tasks:['v20-count','v20-btn','download-start','download-end','download-format','download-scan','download-apply','download-all','download-clear','log-toggle'],
+    tasks:['v20-count','v20-btn','retry-btn','download-start','download-end','download-format','download-scan','download-apply','download-all','download-clear','log-toggle'],
     accounts:['account-login','account-refresh','account-input','account-note','account-save'],
   };
   const originalLanguage=ui('language-select').value;
@@ -795,7 +795,7 @@ async function checkAccountManager(){
   const initialQueue=queue.slice();
   if(pagedBatch)assert(document.querySelectorAll('#rows tr').length===10,'Expected exactly 10 visible rows, not the whole queue');
   ui('v20-count').value=pagedBatch?30:['multi-success','stale-row','server-error','failed-error'].includes(id)?2:1;
-  ui('v20-btn').click();
+  ui(failed?'retry-btn':'v20-btn').click();
   if(pagedBatch){
     assert(state.prompts.length===1,'Expected one startup confirmation');
     const prompt=state.prompts[0],planned=failed?10:30;
@@ -843,7 +843,7 @@ async function checkAccountManager(){
     assert(state.calls===1,'Confirm clicked '+state.calls+' times; expected one and stop');
     assert(successes===(id==='stale-row'?1:0),'A click, closed dialog, old toast or changed row was counted as success: '+state.summaries.at(-1));
     ui('panel-refresh').click();
-    assert(ui('v20-btn').disabled,'Global refresh unlocked an unconfirmed/error/stale-row submission');
+    assert(ui('v20-btn').disabled&&ui('retry-btn').disabled,'Global refresh unlocked an unconfirmed/error/stale-row submission');
     const before=state.calls;ui('v20-btn').disabled=false;ui('v20-btn').click();await pause(600);
     assert(state.calls===before,'Start event bypassed blocked submission state');
   }

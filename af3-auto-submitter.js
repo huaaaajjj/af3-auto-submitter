@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AF3 Auto Submitter (huaaaajjj)
 // @namespace    https://github.com/huaaaajjj/af3-auto-submitter
-// @version      5.0.13
+// @version      5.0.14
 // @description  正式版：FASTA 分批保存与草稿导入、提交确认、按日期勾选官网下载、选择本地 ZIP 文件夹提取指标 CSV。
 // @author       Jiang Siyuan; huaaaajjj
 // @homepageURL  https://github.com/huaaaajjj/af3-auto-submitter
@@ -23,7 +23,7 @@
     'use strict';
 
     // --- 配置 ---
-    const SCRIPT_VERSION = '5.0.13';
+    const SCRIPT_VERSION = '5.0.14';
     // ponytail: keep v3 storage/DOM identifiers for upgrades; public releases use main.
     const CONTAINER_ID = 'af3-dev-panel';
     const PANEL_ROOT_ID = 'af3-dev-panel-root';
@@ -65,7 +65,8 @@
             languageTitle: '界面语言',
             batchCount: '本次数量',
             initializing: '初始化...',
-            startButton: '启动',
+            startButton: '提交草稿',
+            retryButton: '重跑失败任务',
             runningButton: '运行中...',
             pausedButton: '已暂停',
             stoppingButton: '停止中...',
@@ -74,14 +75,14 @@
             stopButton: '停止',
             logLabel: '日志',
             releaseHint: '请仅启用一份脚本，提交前核对账号与额度',
-            modeDraftFooter: '模式: 批量提交 Saved Drafts',
-            modeFailedFooter: '模式: Clone & Resubmit',
-            standbyFooter: '请在官网 History 中仅选 Saved draft 或 Failed。',
+            modeDraftFooter: '模式: 批量提交草稿（Saved draft）',
+            modeFailedFooter: '模式: 重跑失败任务（Failed）',
+            standbyFooter: '点击操作后自动切换 History 标签，确认后开始提交。',
             readyDraftStatus: '🟢 就绪: 提交草稿',
             readyFailedStatus: '🔵 就绪: 失败任务重跑',
-            standbyStatus: '😴 待机中: 请切换页面',
-            modeDraft: '批量提交 Saved Drafts',
-            modeFailed: '失败任务 Clone & Resubmit',
+            standbyStatus: '😴 待机中',
+            modeDraft: '批量提交草稿（Saved draft）',
+            modeFailed: '重跑失败任务（Failed）',
             modeUnknown: '未识别',
             batchStopped: '批处理已停止',
             batchError: '批处理异常结束',
@@ -154,7 +155,8 @@
             languageTitle: 'Language',
             batchCount: 'Jobs this run',
             initializing: 'Initializing...',
-            startButton: 'Start',
+            startButton: 'Submit drafts',
+            retryButton: 'Retry failed jobs',
             runningButton: 'Running...',
             pausedButton: 'Paused',
             stoppingButton: 'Stopping...',
@@ -165,10 +167,10 @@
             releaseHint: 'Enable only one script; check the account and quota before submitting',
             modeDraftFooter: 'Mode: Submit Saved Drafts',
             modeFailedFooter: 'Mode: Clone & Resubmit',
-            standbyFooter: 'Open a Saved draft or Failed list below',
+            standbyFooter: 'The History filter switches automatically before you confirm submission.',
             readyDraftStatus: '🟢 Ready: submit drafts',
             readyFailedStatus: '🔵 Ready: rerun failed jobs',
-            standbyStatus: '😴 Idle: switch page',
+            standbyStatus: '😴 Idle',
             modeDraft: 'Submit Saved Drafts',
             modeFailed: 'Clone & Resubmit failed jobs',
             modeUnknown: 'Not recognized',
@@ -243,7 +245,8 @@
             languageTitle: '言語',
             batchCount: '今回の件数',
             initializing: '初期化中...',
-            startButton: '開始',
+            startButton: '下書きを送信',
+            retryButton: '失敗したジョブを再実行',
             runningButton: '実行中...',
             pausedButton: '一時停止中',
             stoppingButton: '停止中...',
@@ -254,10 +257,10 @@
             releaseHint: 'スクリプトは一つだけ有効にし、送信前にアカウントと上限を確認してください',
             modeDraftFooter: 'モード: Saved Drafts 一括送信',
             modeFailedFooter: 'モード: Clone & Resubmit',
-            standbyFooter: '下のリストを Saved draft / Failed にしてください',
+            standbyFooter: '送信を確認する前に History のフィルターが自動で切り替わります。',
             readyDraftStatus: '🟢 準備完了: 下書きを送信',
             readyFailedStatus: '🔵 準備完了: 失敗ジョブを再実行',
-            standbyStatus: '😴 待機中: ページを切り替えてください',
+            standbyStatus: '😴 待機中',
             modeDraft: 'Saved Drafts 一括送信',
             modeFailed: '失敗ジョブの Clone & Resubmit',
             modeUnknown: '未認識',
@@ -332,7 +335,8 @@
             languageTitle: '언어',
             batchCount: '처리할 작업 수',
             initializing: '초기화 중...',
-            startButton: '시작',
+            startButton: '초안 제출',
+            retryButton: '실패한 작업 재실행',
             runningButton: '실행 중...',
             pausedButton: '일시정지됨',
             stoppingButton: '중지 중...',
@@ -343,10 +347,10 @@
             releaseHint: '스크립트 하나만 사용하고 제출 전에 계정과 한도를 확인하세요',
             modeDraftFooter: '모드: Saved Drafts 일괄 제출',
             modeFailedFooter: '모드: Clone & Resubmit',
-            standbyFooter: '아래 목록을 Saved draft 또는 Failed 로 유지하세요',
+            standbyFooter: '제출 확인 전에 History 필터가 자동으로 전환됩니다.',
             readyDraftStatus: '🟢 준비됨: 초안 제출',
             readyFailedStatus: '🔵 준비됨: 실패 작업 재실행',
-            standbyStatus: '😴 대기 중: 페이지를 전환하세요',
+            standbyStatus: '😴 대기 중',
             modeDraft: 'Saved Drafts 일괄 제출',
             modeFailed: '실패 작업 Clone & Resubmit',
             modeUnknown: '인식되지 않음',
@@ -421,7 +425,8 @@
             languageTitle: 'Idioma',
             batchCount: 'Tareas por ejecutar',
             initializing: 'Inicializando...',
-            startButton: 'Iniciar',
+            startButton: 'Enviar borradores',
+            retryButton: 'Reintentar fallidos',
             runningButton: 'Ejecutando...',
             pausedButton: 'Pausado',
             stoppingButton: 'Deteniendo...',
@@ -432,10 +437,10 @@
             releaseHint: 'Activa un solo script y comprueba la cuenta y la cuota antes de enviar',
             modeDraftFooter: 'Modo: enviar Saved Drafts',
             modeFailedFooter: 'Modo: Clone & Resubmit',
-            standbyFooter: 'Abre una lista Saved draft o Failed abajo',
+            standbyFooter: 'El filtro de History cambia automáticamente antes de confirmar el envío.',
             readyDraftStatus: '🟢 Listo: enviar borradores',
             readyFailedStatus: '🔵 Listo: reenviar fallidos',
-            standbyStatus: '😴 En espera: cambia de página',
+            standbyStatus: '😴 En espera',
             modeDraft: 'Enviar Saved Drafts',
             modeFailed: 'Clone & Resubmit de fallidos',
             modeUnknown: 'No reconocido',
@@ -510,7 +515,8 @@
             languageTitle: 'Langue',
             batchCount: 'Tâches à traiter',
             initializing: 'Initialisation...',
-            startButton: 'Démarrer',
+            startButton: 'Envoyer les brouillons',
+            retryButton: 'Relancer les échecs',
             runningButton: 'En cours...',
             pausedButton: 'En pause',
             stoppingButton: 'Arrêt...',
@@ -521,10 +527,10 @@
             releaseHint: 'Activez un seul script et vérifiez le compte et le quota avant l’envoi',
             modeDraftFooter: 'Mode : envoyer les Saved Drafts',
             modeFailedFooter: 'Mode : Clone & Resubmit',
-            standbyFooter: 'Ouvrez une liste Saved draft ou Failed ci-dessous',
+            standbyFooter: 'Le filtre de History change automatiquement avant la confirmation de l’envoi.',
             readyDraftStatus: '🟢 Prêt : envoyer les brouillons',
             readyFailedStatus: '🔵 Prêt : relancer les échecs',
-            standbyStatus: '😴 En attente : changez de page',
+            standbyStatus: '😴 En attente',
             modeDraft: 'Envoyer les Saved Drafts',
             modeFailed: 'Clone & Resubmit des échecs',
             modeUnknown: 'Non reconnu',
@@ -592,7 +598,7 @@
         downloadBatchOpen: 'Open the batch folder in FASTA batches first. Your selection has not changed.',
         downloadBatchEmpty: 'No jobs match the {bound} saved job IDs for the current account in this folder. Check the dates, website search and opened folder; matching names alone are not sufficient.',
         downloadBatchNoAccount: 'This folder has no batches for the current account. Open the correct folder or switch to its account; website completion does not add tasks to another local manifest.',
-        downloadBatchMissingIds: '{missing} confirmed jobs have no saved job ID; {bound} jobs have IDs, but none match these results. On the original account, clear Search History, select Completed and use “Check history / update records”. If it fails, inspect that error; do not re-import.',
+        downloadBatchMissingIds: '{missing} confirmed jobs have no saved job ID; {bound} jobs have IDs, but none match these results. On the original account, clear Search History and use “Check history / update records”. If it fails, inspect that error; do not re-import.',
         downloadBatchUnconfirmed: 'This account has batches in the folder, but no confirmed imports. Verify the original import records; do not re-upload tasks just to create a binding.',
         downloadDayBatch: 'Batch {index} ({count})',
         downloadIdle: 'Choose dates, find jobs, then apply your reviewed selection to the website.',
@@ -608,7 +614,7 @@
         downloadIndividualApplied: 'One job selected on the website. Click its original Download button, then use Next job to select another.',
         downloadReadyIndividual: 'Ready: download the current job on the website',
         downloadApply: 'Apply selection to website',
-        downloadStandby: 'Standby: switch to Completed only',
+        downloadStandby: 'Standby · Download actions automatically select Completed.',
         downloadReadyApply: 'Ready: review and apply your selection', downloadReadyWeb: 'Ready: {count} currently selected on website; use its Download button manually',
         downloadReadyFind: 'Ready: find jobs by date', downloadReadySelect: 'Ready: select jobs',
         downloadRunningScan: 'Running: finding jobs', downloadRunningApply: 'Running: selecting jobs on website',
@@ -625,7 +631,12 @@
         downloadStopped: 'Selection stopped. Some website checkboxes may already have changed; review them or apply the selection again.',
         downloadError: '{detail} Some website checkboxes may already have changed; review them or apply the selection again.',
         downloadInvalidRange: 'Enter valid start and end dates; the start must not be after the end.',
-        downloadNeedCompleted: 'In the website history, select only Completed before finding jobs.',
+        downloadNeedCompleted: 'History is no longer showing only Completed. The operation stopped.',
+        historyFilterUnavailable: 'Could not identify or switch the History filters. The operation stopped.',
+        historyFilterTimeout: 'The History list did not finish updating in time. The operation stopped.',
+        historyFiltersAutoSet: 'Automatically selected History statuses: {filters}.',
+        historyFiltersChanged: 'Stopped because the History filters changed during the operation.',
+        historyFilterAligning: 'Automatically selecting the required History status…',
         downloadNoHistory: 'Cannot identify one history table with Name and Modified columns.',
         downloadPageError: 'Pagination did not finish or repeated a page. Find jobs again after checking the website.',
         historyScanSizeError: 'Could not safely set 100 items per page. Check the history paginator before scanning again.',
@@ -712,7 +723,7 @@
             downloadBatchOpen: '请先在 FASTA 区打开批次文件夹；当前勾选未改变。',
             downloadBatchEmpty: '此文件夹中当前账号已绑定 {bound} 个任务 ID，但与当前结果的 ID、名称均无匹配。请检查日期、官网搜索及打开的文件夹；同名不能证明是同一任务。',
             downloadBatchNoAccount: '此文件夹没有属于当前账号的批次。请打开正确的批次文件夹或切换到其所属账号；官网已完成的任务不会自动加入其他本地清单。',
-            downloadBatchMissingIds: '当前账号有 {missing} 个已确认导入任务缺少已保存的任务 ID，另有 {bound} 个已绑定 ID，但均未匹配本次结果。请在原账号清空 Search History、仅选 Completed，再点“核对官网历史 / 更新记录”；如核对报错，先查看该错误，不要重新导入。',
+            downloadBatchMissingIds: '当前账号有 {missing} 个已确认导入任务缺少已保存的任务 ID，另有 {bound} 个已绑定 ID，但均未匹配本次结果。请在原账号清空 Search History，再点“核对官网历史 / 更新记录”；如核对报错，先查看该错误，不要重新导入。',
             downloadBatchUnconfirmed: '此文件夹有当前账号的批次，但尚无已确认导入记录。请核对原始导入记录；不要为了补绑定而重新上传。',
             downloadDayBatch: '第 {index} 批（{count} 个）',
             downloadIdle: '先选择日期并查找任务，核对后将勾选应用到官网。',
@@ -728,7 +739,7 @@
             downloadIndividualApplied: '已在官网勾选当前任务。请手动点击官网原生 Download，之后点“下一任务”切换勾选。',
             downloadReadyIndividual: '就绪：请在官网下载当前任务',
             downloadApply: '应用到官网勾选',
-            downloadStandby: '待机中：请切换到仅选 Completed 的页面',
+            downloadStandby: '待机中 · 下载操作会自动切换到 Completed。',
             downloadReadyApply: '就绪：核对选择后应用到官网勾选', downloadReadyWeb: '就绪：官网当前已选 {count} 个，请手动点击官网 Download',
             downloadReadyFind: '就绪：按日期查找任务', downloadReadySelect: '就绪：请勾选任务',
             downloadRunningScan: '运行中：正在查找任务', downloadRunningApply: '运行中：正在网页中勾选',
@@ -745,7 +756,12 @@
             downloadStopped: '已停止应用；官网可能保留部分勾选，请核对或重新应用。',
             downloadError: '{detail} 官网可能保留部分勾选，请核对或重新应用。',
             downloadInvalidRange: '请填写有效的起止日期，开始日期不能晚于结束日期。',
-            downloadNeedCompleted: '请先在官网历史列表中仅选中 Completed，再查找任务。',
+            downloadNeedCompleted: '官网列表已不再只显示 Completed，操作已停止。',
+            historyFilterUnavailable: '无法识别或切换官网 History 标签，操作已停止。',
+            historyFilterTimeout: '官网 History 列表刷新超时，操作已停止。',
+            historyFiltersAutoSet: '已自动切换官网 History 标签：{filters}。',
+            historyFiltersChanged: '操作期间官网 History 标签发生变化，已停止。',
+            historyFilterAligning: '正在自动切换官网 History 状态标签…',
             downloadNoHistory: '未能识别唯一的 Name / Modified 历史列表。',
             downloadPageError: '分页未完成或重复，请核对官网后重新查找任务。',
             historyScanSizeError: '未能安全切换为每页 100 个，请检查官网分页控件后重新扫描。',
@@ -822,10 +838,46 @@
             scoreSourceChanged: '提取期间输入或输出文件发生变化，已停止，不覆盖已变化的文件。',
             scoreFileError: '无法读写文件，请检查 results 目录权限、剩余空间和其他写入程序。',
         },
-        ja: { submitTitle: 'ジョブを送信', downloadTitle: 'ジョブをダウンロード', downloadStart: '開始日', downloadEnd: '終了日', downloadScan: 'ジョブを検索', downloadAll: '全選択', downloadClear: '選択解除', downloadApply: '公式サイトの選択に反映' },
-        ko: { submitTitle: '작업 제출', downloadTitle: '작업 다운로드', downloadStart: '시작일', downloadEnd: '종료일', downloadScan: '작업 찾기', downloadAll: '전체 선택', downloadClear: '선택 해제', downloadApply: '웹사이트 선택에 적용' },
-        es: { submitTitle: 'Enviar tareas', downloadTitle: 'Descargar tareas', downloadStart: 'Desde', downloadEnd: 'Hasta', downloadScan: 'Buscar tareas', downloadAll: 'Seleccionar todo', downloadClear: 'Borrar selección', downloadApply: 'Aplicar selección en la web' },
-        fr: { submitTitle: 'Envoyer des tâches', downloadTitle: 'Télécharger des tâches', downloadStart: 'Du', downloadEnd: 'Au', downloadScan: 'Rechercher', downloadAll: 'Tout sélectionner', downloadClear: 'Tout désélectionner', downloadApply: 'Appliquer la sélection au site' },
+        ja: {
+            submitTitle: 'ジョブを送信', downloadTitle: 'ジョブをダウンロード', downloadStart: '開始日', downloadEnd: '終了日', downloadScan: 'ジョブを検索', downloadAll: '全選択', downloadClear: '選択解除', downloadApply: '公式サイトの選択に反映',
+            downloadStandby: '待機中 · ダウンロード操作では Completed を自動選択します。',
+            downloadNeedCompleted: 'Completed のみの表示ではなくなったため、操作を停止しました。',
+            historyFilterUnavailable: 'History のフィルターを識別または切り替えられないため、操作を停止しました。',
+            historyFilterTimeout: 'History の更新がタイムアウトしたため、操作を停止しました。',
+            historyFiltersAutoSet: 'History のフィルターを自動選択しました（{filters}）。',
+            historyFiltersChanged: '操作中に History のフィルターが変わったため、停止しました。',
+            historyFilterAligning: 'History のフィルターを自動選択しています…',
+        },
+        ko: {
+            submitTitle: '작업 제출', downloadTitle: '작업 다운로드', downloadStart: '시작일', downloadEnd: '종료일', downloadScan: '작업 찾기', downloadAll: '전체 선택', downloadClear: '선택 해제', downloadApply: '웹사이트 선택에 적용',
+            downloadStandby: '대기 중 · 다운로드 작업 시 Completed가 자동으로 선택됩니다.',
+            downloadNeedCompleted: 'Completed 이외의 상태가 표시되어 작업을 중지했습니다.',
+            historyFilterUnavailable: 'History 필터를 찾거나 전환할 수 없어 작업을 중지했습니다.',
+            historyFilterTimeout: 'History 목록 갱신 시간이 초과되어 작업을 중지했습니다.',
+            historyFiltersAutoSet: 'History 필터를 자동으로 선택했습니다({filters}).',
+            historyFiltersChanged: '작업 중 History 필터가 변경되어 중지했습니다.',
+            historyFilterAligning: 'History 필터를 자동으로 선택하는 중…',
+        },
+        es: {
+            submitTitle: 'Enviar tareas', downloadTitle: 'Descargar tareas', downloadStart: 'Desde', downloadEnd: 'Hasta', downloadScan: 'Buscar tareas', downloadAll: 'Seleccionar todo', downloadClear: 'Borrar selección', downloadApply: 'Aplicar selección en la web',
+            downloadStandby: 'En espera · Las acciones de descarga seleccionan Completed automáticamente.',
+            downloadNeedCompleted: 'History ya no muestra solo Completed. Se detuvo la operación.',
+            historyFilterUnavailable: 'No se pudieron identificar o cambiar los filtros de History. Se detuvo la operación.',
+            historyFilterTimeout: 'Se agotó el tiempo de actualización de History. Se detuvo la operación.',
+            historyFiltersAutoSet: 'Filtros de History seleccionados automáticamente ({filters}).',
+            historyFiltersChanged: 'Se detuvo la operación porque cambiaron los filtros de History.',
+            historyFilterAligning: 'Seleccionando los filtros de History automáticamente…',
+        },
+        fr: {
+            submitTitle: 'Envoyer des tâches', downloadTitle: 'Télécharger des tâches', downloadStart: 'Du', downloadEnd: 'Au', downloadScan: 'Rechercher', downloadAll: 'Tout sélectionner', downloadClear: 'Tout désélectionner', downloadApply: 'Appliquer la sélection au site',
+            downloadStandby: 'En attente · Les actions de téléchargement sélectionnent automatiquement Completed.',
+            downloadNeedCompleted: 'History n’affiche plus uniquement Completed. L’opération a été arrêtée.',
+            historyFilterUnavailable: 'Impossible de reconnaître ou de modifier les filtres de History. L’opération a été arrêtée.',
+            historyFilterTimeout: 'Le délai de mise à jour de History a expiré. L’opération a été arrêtée.',
+            historyFiltersAutoSet: 'Filtres de History sélectionnés automatiquement ({filters}).',
+            historyFiltersChanged: 'L’opération a été arrêtée car les filtres de History ont changé.',
+            historyFilterAligning: 'Sélection automatique des filtres de History…',
+        },
     };
     for (const language of Object.keys(I18N)) {
         Object.assign(I18N[language], downloadEnglish, downloadTranslations[language] || {});
@@ -918,14 +970,10 @@
         fastaSavedError: 'Local record write failed. Processing stopped; do not retry an uncertain import. Reopen the folder and check history. {detail}',
         fastaContextAccountMissing: 'Stopped: cannot identify the signed-in account. Sign in and wait for the panel to show your email, then retry.',
         fastaContextSearch: 'Stopped: Search History is not empty. Clear the website search box and retry.',
-        fastaContextFilters: 'Stopped: Select Saved draft, Completed, In progress or Failed in website History, then retry.',
-        fastaContextExamples: 'Stopped: Examples cannot be checked. Deselect Examples in website History, then retry.',
         fastaAccountChanged: 'Stopped: the account changed during the operation. Return to the original account and check history again.',
-        fastaFiltersChanged: 'Stopped: History filters changed during the operation. Keep the filters unchanged and check history again.',
         fastaPageSizeChanged: 'Stopped: the page size changed during the operation. Keep it unchanged and check history again.',
         fastaSortChanged: 'Stopped: History sort changed during the operation. Keep the sort unchanged and check history again.',
         fastaPageChanged: 'Stopped: the page address changed during the operation. Return to History and check again.',
-        fastaNeedDraft: 'Select Saved draft only before importing. Existing dialogs/menus must be closed.',
         fastaCloseDialog: 'Close website dialogs and menus before checking or importing records.',
         fastaBatchMenu: 'Batch {index} actions', fastaImportBatch: 'Import this batch', fastaReimportBatch: 'Reimport this batch',
         fastaReimportConfirm: 'Reimport batch {index} ({count} jobs)? Prior import accounts: {accounts}. Current account: {account}. This uploads the whole batch to the current account for validation and draft saving only; no prediction is launched. Prior account records will be kept. Check the account before continuing.',
@@ -980,14 +1028,10 @@
         fastaSavedError: '本地记录写入失败，已停止；不要重试结果不明确的导入。请重新打开目录并核对历史。{detail}',
         fastaContextAccountMissing: '已停止：无法识别当前登录账号。请先登录，等面板顶部显示邮箱后重试。',
         fastaContextSearch: '已停止：官网 Search History 搜索框不是空的。请清空搜索后重试。',
-        fastaContextFilters: '已停止：官网 History 未选中任务状态。请至少选择 Saved draft、Completed、In progress 或 Failed 后重试。',
-        fastaContextExamples: '已停止：不能核对官网示例任务。请在 History 中取消 Examples 后重试。',
         fastaAccountChanged: '已停止：处理中登录账号发生变化。请切回原账号后重新核对历史。',
-        fastaFiltersChanged: '已停止：处理中 History 筛选发生变化。请保持筛选不变后重新核对。',
         fastaPageSizeChanged: '已停止：处理中每页数量发生变化。请保持每页数量不变后重新核对。',
         fastaSortChanged: '已停止：处理中 History 排序发生变化。请保持排序不变后重新核对。',
         fastaPageChanged: '已停止：处理中页面地址发生变化。请返回 History 后重新核对。',
-        fastaNeedDraft: '导入前请仅选择 Saved draft，并关闭已有官网弹窗和菜单。',
         fastaCloseDialog: '请先关闭官网已有弹窗和菜单，再核对或导入记录。',
         fastaBatchMenu: '第 {index} 批操作', fastaImportBatch: '导入此批次', fastaReimportBatch: '再次导入此批次',
         fastaReimportConfirm: '再次导入第 {index} 批（{count} 个任务）？此前导入账号：{accounts}。当前账号：{account}。将整批上传至当前账号校验并仅保存草稿，不启动预测；原账号记录保留。请确认已切换到正确账号。',
@@ -1106,7 +1150,7 @@
         if (fastaState.stop) throw makeStoppedError();
         if (!fastaState.context) return;
         const before = JSON.parse(fastaState.context), current = JSON.parse(getFastaContext());
-        for (const [key, message] of [['account', 'fastaAccountChanged'], ['selected', 'fastaFiltersChanged'],
+        for (const [key, message] of [['account', 'fastaAccountChanged'], ['selected', 'historyFiltersChanged'],
             ['size', 'fastaPageSizeChanged'], ['sort', 'fastaSortChanged'], ['url', 'fastaPageChanged']]) {
             if (JSON.stringify(before[key]) !== JSON.stringify(current[key])) throw new Error(t(message));
         }
@@ -1132,8 +1176,7 @@
         const selected = getSelectedHistoryStatuses(root);
         if (!account) throw new Error(t('fastaContextAccountMissing'));
         if (search?.value) throw new Error(t('fastaContextSearch'));
-        if (!selected.length) throw new Error(t('fastaContextFilters'));
-        if (selected.includes('examples')) throw new Error(t('fastaContextExamples'));
+        if (!selected.length || selected.includes('examples')) throw new Error(t('historyFiltersChanged'));
         const size = root.querySelector('mat-paginator .mat-mdc-select-value, mat-paginator select');
         return JSON.stringify({ url: location.href, account, selected, size: size?.tagName === 'SELECT' ? (/^\d+$/.test(size.value) ? size.value : downloadText(size.selectedOptions[0])) : downloadText(size) || previous?.size || '',
             sort: loading ? previous?.sort || [] : Array.from(root.querySelectorAll('th[aria-sort]'), node => [downloadText(node), node.getAttribute('aria-sort')]) });
@@ -1233,7 +1276,7 @@
     }
 
     async function generateFastaBatches() {
-        if (fastaState.busy || isRunning || downloadState.busy) return;
+        if (isWorkflowBusy()) return;
         if (typeof window.showDirectoryPicker !== 'function') { fastaState.error = true; fastaState.message = t('fastaUnsupported'); addLog(fastaState.message, 'error'); renderFastaSection(); return; }
         const file = getUiElement('af3-fasta-file')?.files[0];
         if (!file?.size || file.size > FASTA_FILE_LIMIT) { fastaState.error = true; fastaState.message = t('fastaChooseFile'); addLog(fastaState.message, 'warn'); renderFastaSection(); return; }
@@ -1348,7 +1391,7 @@
     }
 
     async function restoreFastaBatches() {
-        if (fastaState.busy || isRunning || downloadState.busy) return;
+        if (isWorkflowBusy()) return;
         if (typeof window.showDirectoryPicker !== 'function') { fastaState.error = true; fastaState.message = t('fastaUnsupported'); addLog(fastaState.message, 'error'); renderFastaSection(); return; }
         fastaState.busy = true; fastaState.stop = false; fastaState.context = null; fastaState.progress = null; renderFastaSection(); checkSystemStatus();
         addLog(t('fastaLogRestore'));
@@ -1448,7 +1491,7 @@
     }
 
     async function importFastaBatch(checkOnly = false, batchIndex = null) {
-        if (fastaState.busy || isRunning || downloadState.busy || !fastaState.saved || !fastaState.manifest?.generationComplete) return;
+        if (isWorkflowBusy() || !fastaState.saved || !fastaState.manifest?.generationComplete) return;
         const batch = batchIndex === null ? fastaState.manifest.batches.find(item => item.status !== 'imported') :
             fastaState.manifest.batches.find(item => item.index === batchIndex);
         if (!checkOnly && (!batch || (batchIndex === null && batch.status !== 'ready') || fastaState.inputChanged)) return;
@@ -1457,12 +1500,21 @@
         let attempt = null, observer = null, nativeError = '', saveSent = false;
         renderFastaSection(); checkSystemStatus();
         try {
-            fastaState.context = getFastaContext();
-            const { account, selected } = JSON.parse(fastaState.context);
-            addLog(checkOnly ? t('fastaLogCheckStart', { account, filters: selected.join(', ') })
-                : t('fastaLogImportStart', { index: batch.index, count: batch.jobs.length, account }));
             if (Array.from(document.querySelectorAll('gdm-af-upload-dialog, [role="dialog"], mat-dialog-container, [role="menu"]')).some(downloadVisible)) throw new Error(t('fastaCloseDialog'));
-            if (!checkOnly && (selected.length !== 1 || selected[0] !== 'saved draft')) throw new Error(t('fastaNeedDraft'));
+            const history = getDownloadHistory(true);
+            const account = normalizeAccountEmail(readAccountEmail());
+            if (!account) throw new Error(t('fastaContextAccountMissing'));
+            const search = history.root.querySelector('input[placeholder="Search History"], input[aria-label="Search History"]');
+            if (search?.value) throw new Error(t('fastaContextSearch'));
+            await ensureHistoryStatuses(checkOnly ? null : 'saved draft', () => {
+                if (fastaState.stop) throw makeStoppedError();
+                if (normalizeAccountEmail(readAccountEmail()) !== account) throw new Error(t('fastaAccountChanged'));
+            });
+            fastaState.context = getFastaContext();
+            const context = JSON.parse(fastaState.context);
+            if (!checkOnly && context.selected.join() !== 'saved draft') throw new Error(t('historyFiltersChanged'));
+            addLog(checkOnly ? t('fastaLogCheckStart', { account, filters: context.selected.join(', ') })
+                : t('fastaLogImportStart', { index: batch.index, count: batch.jobs.length, account }));
             const accountBatch = !checkOnly && fastaAccountBatch(batch, account);
             if (!checkOnly) {
                 const previous = [batch, ...(batch.accountHistory || [])].filter(fastaHasImport);
@@ -1480,7 +1532,7 @@
             if (checkOnly) {
                 fastaState.message = t('fastaUpdating'); renderFastaSection();
                 const result = await reconcileFastaHistory(before, account);
-                fastaState.manifest.lastHistoryCheck = { at: new Date().toISOString(), account, filters: selected, ...result };
+                fastaState.manifest.lastHistoryCheck = { at: new Date().toISOString(), account, filters: context.selected, ...result };
                 await persistFastaManifest();
                 fastaState.message = result.total ? t('fastaChecked', result) + (result.unverified ? ' ' + t('fastaCheckUnverified', result) : '') :
                     t(fastaState.manifest.batches.some(item => item.account) ? 'fastaOtherAccount' : 'fastaNoImports');
@@ -1613,7 +1665,7 @@
         const section = getUiElement('af3-fasta-section');
         if (!section) return;
         section.querySelectorAll('[data-fasta-i18n]').forEach(node => { node.textContent = t(node.dataset.fastaI18n); });
-        const busy = fastaState.busy || isRunning || downloadState.busy;
+        const busy = isWorkflowBusy();
         for (const id of ['file', 'generate', 'restore', 'import', 'sync']) {
             const node = getUiElement('af3-fasta-' + id);
             if (node) node.disabled = busy || (['import', 'sync'].includes(id) && (!fastaState.saved || !fastaState.manifest?.generationComplete));
@@ -1663,7 +1715,7 @@
         const field = (id, key, node) => { const label = document.createElement('label'); label.className = 'af3-field'; label.append(text('span', key), node); node.id = 'af3-fasta-' + id; section.appendChild(label); };
         const file = document.createElement('input'); file.type = 'file'; file.accept = '.fasta,.fa,.faa,text/plain'; field('file', 'fastaFile', file);
         file.onchange = () => {
-            if (fastaState.busy) return;
+            if (isWorkflowBusy()) return;
             if (fastaState.error) { fastaState.error = false; fastaState.message = ''; }
             if (fastaState.manifest) { fastaState.inputChanged = true; fastaState.message = t('fastaInputChanged'); }
             renderFastaSection();
@@ -1689,6 +1741,10 @@
     }
 
     let isRunning = false;
+    let isPreparingSubmission = false;
+    function isWorkflowBusy() {
+        return isRunning || isPreparingSubmission || fastaState.busy || downloadState.busy;
+    }
     let shouldStop = false;
     let isPaused = false;
     // Keep this guard after a batch ends. Re-enabling the UI is not evidence
@@ -1805,11 +1861,11 @@
         renderLogPanel();
         updateRunControls();
 
+        checkSystemStatus();
         if (isRunning) {
-            updateBtnText(isPaused ? t('pausedButton') : t('runningButton'));
-        } else {
-            updateBtnText(t('startButton'));
-            checkSystemStatus();
+            getUiElement('af3-v20-btn').textContent = t('startButton');
+            getUiElement('af3-retry-btn').textContent = t('retryButton');
+            updateBtnText(t(shouldStop ? 'stoppingButton' : isPaused ? 'pausedButton' : 'runningButton'));
         }
 
         if (!footer && statusText) statusText.textContent = t('initializing');
@@ -2155,7 +2211,7 @@
 
     function openAccountSwitch() {
         showMessageError(getUiElement('af3-accounts-message'), false);
-        if (isRunning || downloadState.busy || fastaState.busy) {
+        if (isWorkflowBusy()) {
             updateAccountSwitchControl();
             return;
         }
@@ -2173,7 +2229,7 @@
     function updateAccountSwitchControl() {
         const login = getUiElement('af3-account-login');
         if (!login) return;
-        const busy = isRunning || downloadState.busy || fastaState.busy;
+        const busy = isWorkflowBusy();
         login.disabled = busy;
         login.setAttribute('aria-disabled', String(busy));
         login.tabIndex = busy ? -1 : 0;
@@ -2471,7 +2527,7 @@
     }
 
     function requestStop() {
-        if (!isRunning) return;
+        if (!isRunning && !isPreparingSubmission) return;
         shouldStop = true;
         isPaused = false;
         addLog(t('stopRequested'), 'warn');
@@ -2748,14 +2804,8 @@
     // 3. 返回 Failed 列表页
     async function backToFailedTab() {
         addLog(t('backFailedTab'), 'debug');
-        const tabs = Array.from(document.querySelectorAll('button[role="tab"], div[role="tab"]'));
-        const failedTab = tabs.find(t => t.textContent.includes("Failed"));
-
-        if (failedTab) {
-            simulateClick(failedTab);
-            return true;
-        }
-        return false;
+        await ensureHistoryStatuses('failed', checkStop);
+        return true;
     }
 
     // Read the public history UI and apply reviewed checkbox selections only.
@@ -2900,27 +2950,86 @@
         return { ...histories[0], loading: allowLoading && downloadHistoryLoading(histories[0].root) };
     }
 
-    function getSelectedHistoryStatuses(root = null) {
-        if (!root) {
-            const histories = Array.from(document.querySelectorAll('gdm-af-history')).filter(downloadVisible);
-            if (histories.length > 1) return [];
-            root = histories[0] || document;
-        }
+    function historyStatusRoot() {
+        const histories = Array.from(document.querySelectorAll('gdm-af-history')).filter(downloadVisible);
+        return histories.length > 1 ? null : histories[0] || document;
+    }
+
+    function getHistoryStatusOptions(root) {
+        if (!root) return [];
         const chips = root.querySelectorAll('mat-chip-option');
-        const filters = Array.from(chips.length ? chips : root.querySelectorAll('[role="tab"], [role="option"]'))
+        const options = Array.from(chips.length ? chips : root.querySelectorAll('[role="tab"], [role="option"]'))
             .filter(downloadVisible).map(node => ({
-                name: downloadText(node),
+                node, name: downloadText(node).toLowerCase(),
                 selected: ['aria-selected', 'aria-pressed', 'aria-checked'].some(attr => node.getAttribute(attr) === 'true') ||
                     Boolean(node.querySelector('[aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]')) ||
                     node.classList.contains('mat-mdc-chip-selected') || node.classList.contains('mdc-evolution-chip--selected'),
-            })).filter(item => /^(Completed|Saved draft|In progress|Examples|Failed)$/i.test(item.name));
-        return [...new Set(filters.filter(item => item.selected).map(item => item.name.toLowerCase()))].sort();
+            })).filter(item => /^(completed|saved draft|in progress|examples|failed)$/.test(item.name));
+        // Duplicate labels may belong to different lists. Never guess which to click.
+        return new Set(options.map(item => item.name)).size === options.length ? options : [];
     }
 
-    function getDownloadContext() {
+    function getSelectedHistoryStatuses(root = historyStatusRoot()) {
+        return getHistoryStatusOptions(root).filter(item => item.selected).map(item => item.name).sort();
+    }
+
+    // A history check preserves the user's scope, excluding example jobs.
+    async function ensureHistoryStatuses(status, checkActive) {
+        const deadline = Date.now() + 15000;
+        const clicked = new Set();
+        let target, pending, previous, stableSince;
+        while (Date.now() < deadline) {
+            checkActive();
+            const root = historyStatusRoot();
+            const options = getHistoryStatusOptions(root);
+            if (!options.length && !pending) throw new Error(t('historyFilterUnavailable'));
+            if (!options.length || downloadHistoryLoading(root, true)) {
+                previous = null;
+                await sleep(50);
+                continue;
+            }
+            const selected = options.filter(item => item.selected).map(item => item.name);
+            if (!target) {
+                const scope = selected.filter(name => name !== 'examples');
+                target = status ? [status] : scope.length ? scope : options.filter(item => item.name !== 'examples').map(item => item.name);
+            }
+            if (!target.length || target.some(name => !options.some(item => item.name === name))) throw new Error(t('historyFilterUnavailable'));
+            if (pending) {
+                // Both single-select tabs and independent chips are supported. Re-read
+                // the resulting selection and wait for the new rows after each click.
+                const list = root.querySelector('table, .no-results, .loading');
+                const changed = selected.includes(pending.name) !== pending.selected;
+                const signature = changed && list ? JSON.stringify([selected, list.textContent]) : null;
+                if (!signature || signature !== previous || Date.now() - stableSince < 250) {
+                    if (signature !== previous) { previous = signature; stableSince = Date.now(); }
+                    await sleep(50);
+                    continue;
+                }
+            }
+            // Add the required status first so the list never needs to be empty.
+            const change = options.find(item => !item.selected && target.includes(item.name)) ||
+                options.find(item => item.selected && !target.includes(item.name));
+            if (!change) {
+                if (clicked.size) addLog(t('historyFiltersAutoSet', { filters: selected.join(', ') }));
+                return;
+            }
+            const button = change.node.querySelector('button, [role="option"], [role="tab"]') || change.node;
+            if (clicked.has(change.name) || !downloadButtonEnabled(change.node) || !downloadButtonEnabled(button)) {
+                throw new Error(t('historyFilterUnavailable'));
+            }
+            clicked.add(change.name);
+            pending = change;
+            previous = null;
+            button.click();
+            await sleep(50);
+        }
+        throw new Error(t('historyFilterTimeout'));
+    }
+
+    function getDownloadContext(ignoreStatus = false) {
         const { table, root, loading } = getDownloadHistory(true);
         const previous = loading && downloadState.context ? JSON.parse(downloadState.context) : null;
-        const selected = getSelectedHistoryStatuses(root);
+        const selected = ignoreStatus ? ['completed'] : getSelectedHistoryStatuses(root);
         if (selected.length !== 1 || selected[0] !== 'completed') throw new Error(t('downloadNeedCompleted'));
         const search = root.querySelector('input[placeholder="Search History"], input[aria-label="Search History"]');
         const sort = loading ? previous?.sort || [] : Array.from(table?.querySelectorAll('th[aria-sort]') || []).map(node => [downloadText(node), node.getAttribute('aria-sort')]);
@@ -3267,7 +3376,7 @@
     function downloadReadiness() {
         if (fastaState.busy) return { key: 'fastaBusy', color: 'var(--af3-warning)' };
         if (downloadState.busy) return { key: downloadState.phase === 'batch' ? 'downloadRunningBatch' : downloadState.phase === 'extract' ? 'scoreRunning' : downloadState.phase === 'scan' ? 'downloadRunningScan' : 'downloadRunningApply', color: 'var(--af3-warning)' };
-        if (isRunning) return { key: 'downloadSubmissionBusy', color: 'var(--af3-warning)' };
+        if (isRunning || isPreparingSubmission) return { key: 'downloadSubmissionBusy', color: 'var(--af3-warning)' };
         let context;
         try { context = getDownloadContext(); }
         catch (_) { return { key: 'downloadStandby', color: 'var(--af3-muted)' }; }
@@ -3307,7 +3416,7 @@
     }
 
     function updateDownloadControls() {
-        const busy = downloadState.busy || isRunning || fastaState.busy;
+        const busy = isWorkflowBusy();
         const toggle = getUiElement('af3-panel-toggle');
         if (toggle) {
             const collapsed = getPanelHost().hasAttribute('data-collapsed');
@@ -3319,7 +3428,8 @@
         updateAccountSwitchControl();
         if (!busy && downloadState.queue) {
             try {
-                if (downloadState.queue.context !== getDownloadContext()) throw new Error();
+                // An idle queue can restore Completed. All other conditions must still match.
+                if (downloadState.queue.context !== getDownloadContext(true)) throw new Error();
             } catch (_) {
                 resetDownloadQueue('downloadContextChanged');
                 renderDownloadSection();
@@ -3423,7 +3533,7 @@
                 master.setAttribute('aria-label', [heading, ...labels].join(' · '));
                 master.onclick = event => event.stopPropagation();
                 master.onchange = () => {
-                    if (downloadState.busy || isRunning || fastaState.busy) return;
+                    if (isWorkflowBusy()) return;
                     resetDownloadQueue('downloadQueueInvalid');
                     for (const job of jobs) master.checked ? downloadState.selected.add(job.key) : downloadState.selected.delete(job.key);
                     renderDownloadSection();
@@ -3438,7 +3548,7 @@
                     const checkbox = document.createElement('input');
                     checkbox.type = 'checkbox'; checkbox.dataset.jobKey = job.key;
                     checkbox.onchange = () => {
-                        if (downloadState.busy || isRunning || fastaState.busy) return;
+                        if (isWorkflowBusy()) return;
                         resetDownloadQueue('downloadQueueInvalid');
                         checkbox.checked ? downloadState.selected.add(job.key) : downloadState.selected.delete(job.key);
                         renderDownloadSection();
@@ -3468,8 +3578,16 @@
         updateDownloadControls();
     }
 
+    async function prepareDownloadHistory(account) {
+        await ensureHistoryStatuses('completed', () => {
+            if (downloadState.stop) throw makeStoppedError();
+            if (downloadState.selectionChanged) throw new Error(t('downloadNativeChanged'));
+            if (normalizeAccountEmail(readAccountEmail()) !== account) throw new Error(t('accountChanged'));
+        });
+    }
+
     async function scanDownloadJobs() {
-        if (isRunning || downloadState.busy || fastaState.busy) return;
+        if (isWorkflowBusy()) return;
         const start = getUiElement('af3-download-start')?.value;
         const end = getUiElement('af3-download-end')?.value;
         resetDownloadQueue();
@@ -3486,6 +3604,7 @@
         downloadState.selectionChanged = false;
         checkSystemStatus();
         try {
+            await prepareDownloadHistory(normalizeAccountEmail(readAccountEmail()));
             downloadState.context = getDownloadContext();
             addLog(t('downloadLogStart', { start, end, filters: JSON.parse(downloadState.context).selected.join(', ') }));
             await selectHistoryScanPageSize(downloadState, getDownloadContext, 'pageSize', checkDownloadActive);
@@ -3542,7 +3661,7 @@
     }
 
     async function applySelectionToWebsite(advance = false) {
-        if (isRunning || downloadState.busy || fastaState.busy) return;
+        if (isWorkflowBusy()) return;
         if (!downloadState.complete || !downloadState.selected.size) { setDownloadMessage('downloadNoSelection'); return; }
         const individual = downloadState.format === 'individual';
         const previousQueue = downloadState.queue;
@@ -3550,28 +3669,23 @@
         downloadState.stop = false;
         downloadState.selectionChanged = false;
         downloadState.context = downloadState.scanContext;
-        let records, queueRecords, queueIndex;
-        try {
-            checkDownloadActive();
-            queueRecords = advance ? previousQueue.records : downloadState.jobs.filter(job => downloadState.selected.has(job.key));
-            if (queueRecords.length !== downloadState.selected.size) throw new Error(t('downloadNativeMismatch'));
-            if (advance && previousQueue.context !== getDownloadContext()) throw new Error(t('downloadContextChanged'));
-            if (!advance && !confirm(t(individual ? 'downloadIndividualConfirm' : 'downloadApplyConfirm', { count: queueRecords.length }))) { addLog(t('logCancelled', { action: t('downloadApply') }), 'warn'); return; }
-            checkDownloadActive();
-            queueIndex = advance ? previousQueue.index + 1 : 0;
-            records = individual ? [queueRecords[queueIndex]] : queueRecords;
-            addLog(t('downloadLogApply', { mode: t(individual ? 'downloadIndividual' : 'downloadCombined'), count: records.length, index: queueIndex + 1, total: individual ? queueRecords.length : 1 }));
-        } catch (error) {
-            resetDownloadQueue();
-            downloadState.complete = false;
-            setDownloadMessage('error', { detail: error.message }); return;
-        }
         downloadState.busy = true;
         downloadState.phase = 'apply';
         downloadState.watchNative = true;
         checkSystemStatus();
-        renderDownloadSection();
+        let applying = false;
         try {
+            await prepareDownloadHistory(JSON.parse(downloadState.scanContext).account);
+            checkDownloadActive();
+            const queueRecords = advance ? previousQueue.records : downloadState.jobs.filter(job => downloadState.selected.has(job.key));
+            if (queueRecords.length !== downloadState.selected.size) throw new Error(t('downloadNativeMismatch'));
+            if (advance && previousQueue.context !== getDownloadContext()) throw new Error(t('downloadContextChanged'));
+            if (!advance && !confirm(t(individual ? 'downloadIndividualConfirm' : 'downloadApplyConfirm', { count: queueRecords.length }))) { addLog(t('logCancelled', { action: t('downloadApply') }), 'warn'); return; }
+            checkDownloadActive();
+            const queueIndex = advance ? previousQueue.index + 1 : 0;
+            const records = individual ? [queueRecords[queueIndex]] : queueRecords;
+            addLog(t('downloadLogApply', { mode: t(individual ? 'downloadIndividual' : 'downloadCombined'), count: records.length, index: queueIndex + 1, total: individual ? queueRecords.length : 1 }));
+            applying = true;
             if (advance) {
                 // Verify the previous selection before replacing it. A count of
                 // one alone cannot establish which job the user has selected.
@@ -3593,7 +3707,7 @@
         } catch (error) {
             resetDownloadQueue();
             if (!isUserStopError(error)) downloadState.complete = false;
-            setDownloadMessage(isUserStopError(error) ? 'downloadStopped' : 'downloadError', { detail: error.message });
+            setDownloadMessage(isUserStopError(error) ? 'downloadStopped' : applying ? 'downloadError' : 'error', { detail: error.message });
         } finally {
             downloadState.busy = false;
             downloadState.watchNative = false;
@@ -3616,16 +3730,17 @@
     }
 
     async function selectCurrentDownloadBatch() {
-        if (isRunning || downloadState.busy || fastaState.busy || !downloadState.complete || !downloadState.jobs.length) return;
+        if (isWorkflowBusy() || !downloadState.complete || !downloadState.jobs.length) return;
         if (!fastaState.dir || !fastaState.saved || !fastaState.manifest?.generationComplete) { setDownloadMessage('downloadBatchOpen'); return; }
         const directory = fastaState.dir, runId = fastaState.manifest.runId;
         downloadState.context = downloadState.scanContext;
         downloadState.stop = false; downloadState.selectionChanged = false;
         downloadState.busy = true; downloadState.phase = 'batch';
-        checkSystemStatus(); renderDownloadSection();
+        checkSystemStatus();
         try {
-            checkDownloadActive();
             const account = JSON.parse(downloadState.context).account;
+            await prepareDownloadHistory(account);
+            checkDownloadActive();
             if (!account) throw new Error(t('fastaContextAccountMissing'));
             const { manifest } = await readFastaManifest(directory);
             checkDownloadActive();
@@ -4033,7 +4148,7 @@
     }
 
     async function extractResultScores() {
-        if (isRunning || fastaState.busy || downloadState.busy) return;
+        if (isWorkflowBusy()) return;
         if (typeof window.showDirectoryPicker !== 'function' || !navigator.locks?.request) { setDownloadMessage('scoreError', { saved: 0, detail: t('scoreFolderUnsupported') }); return; }
         downloadState.busy = true; downloadState.stop = false; downloadState.phase = 'extract';
         addLog(t('scoreLogStart'));
@@ -4163,9 +4278,9 @@
         const applyActions = document.createElement('div'); applyActions.className = 'af3-download-actions';
         for (const [id, key, action] of [
             ['scan', 'downloadScan', scanDownloadJobs],
-            ['all', 'downloadAll', () => { if (downloadState.busy || isRunning || fastaState.busy || !downloadState.complete || !downloadState.jobs.length) return; resetDownloadQueue(); downloadState.selected = new Set(downloadState.jobs.map(job => job.key)); setDownloadMessage('downloadFound'); }],
+            ['all', 'downloadAll', () => { if (isWorkflowBusy() || !downloadState.complete || !downloadState.jobs.length) return; resetDownloadQueue(); downloadState.selected = new Set(downloadState.jobs.map(job => job.key)); setDownloadMessage('downloadFound'); }],
             ['batch', 'downloadBatch', selectCurrentDownloadBatch],
-            ['clear', 'downloadClear', () => { if (downloadState.busy || isRunning || fastaState.busy || !downloadState.complete || !downloadState.jobs.length) return; resetDownloadQueue(); downloadState.selected.clear(); setDownloadMessage('downloadFound'); }],
+            ['clear', 'downloadClear', () => { if (isWorkflowBusy() || !downloadState.complete || !downloadState.jobs.length) return; resetDownloadQueue(); downloadState.selected.clear(); setDownloadMessage('downloadFound'); }],
             ['apply', 'downloadApply', () => applySelectionToWebsite()],
             ['next', 'downloadNext', () => applySelectionToWebsite(true)],
             ['stop', 'stopButton', () => { downloadState.stop = true; updateDownloadControls(); }],
@@ -4403,11 +4518,11 @@
             #af3-submission-section[data-state="paused"] { --af3-state-color: var(--af3-warning); --af3-state-bg: var(--af3-warning-soft); }
             #af3-submission-status { padding: 7px 9px; border-radius: 8px; color: var(--af3-state-color); background: var(--af3-state-bg); }
             #af3-quota { color: var(--af3-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-            .af3-submit-controls { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(0, 1.5fr); gap: 10px; align-items: end; }
+            .af3-submit-controls { display: grid; grid-template-columns: minmax(64px, .8fr) repeat(2, minmax(0, 1.2fr)); gap: 6px; align-items: end; }
             .af3-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; color: var(--af3-muted); font-size: 12px; }
             .af3-field input, .af3-field select { font-size: 14px; }
             #af3-v20-count { font-weight: 600; font-variant-numeric: tabular-nums; }
-            #af3-v20-btn { min-height: 38px; }
+            .af3-submit-controls button { min-height: 38px; padding-inline: 6px; }
             #af3-run-controls { gap: 8px; flex-wrap: wrap; }
             #af3-run-controls button { flex: 1; }
             #af3-footer-msg { font-size: 12px; }
@@ -4462,6 +4577,9 @@
             #af3-log-body [data-level="warn"] { color: var(--af3-warning); }
             #af3-log-body [data-level="error"] { color: var(--af3-danger); font-weight: 600; }
             #af3-resize-handle { position: absolute; right: 5px; bottom: 5px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--af3-surface); color: var(--af3-muted); font: 18px/1 sans-serif; cursor: nwse-resize; user-select: none; touch-action: none; z-index: 1; }
+            @container (max-width: 350px) {
+                .af3-submit-controls { grid-template-columns: 1fr; }
+            }
             @container (max-width: 280px) {
                 #af3-header { padding: 12px; } .af3-navigation { padding: 0 12px 10px; }
                 .af3-tabs { flex-basis: 100%; } #af3-language-select { margin-left: auto; }
@@ -4482,7 +4600,7 @@
         panelToggle.setAttribute('aria-controls', 'af3-workspace');
         panelToggle.onmousedown = event => event.stopPropagation();
         panelToggle.onclick = () => {
-            if (isRunning || fastaState.busy || downloadState.busy) return;
+            if (isWorkflowBusy()) return;
             host.toggleAttribute('data-collapsed'); updateDownloadControls();
         };
         const refresh = document.createElement('button'); refresh.id = 'af3-panel-refresh'; refresh.type = 'button';
@@ -4567,8 +4685,11 @@
         countField.append(countLabel, input);
         const btn = document.createElement('button');
         btn.id = 'af3-v20-btn'; btn.type = 'button'; btn.className = 'af3-primary'; btn.textContent = t('startButton');
-        btn.disabled = true; btn.onclick = mainProcess;
-        controls.append(countField, btn);
+        btn.disabled = true; btn.onclick = () => mainProcess('DRAFT');
+        const retry = document.createElement('button');
+        retry.id = 'af3-retry-btn'; retry.type = 'button'; retry.textContent = t('retryButton');
+        retry.disabled = true; retry.onclick = () => mainProcess('FAILED');
+        controls.append(countField, btn, retry);
 
         const runControls = document.createElement('div');
         runControls.id = 'af3-run-controls';
@@ -4664,70 +4785,80 @@
         updateQuota();
         renderDownloadSection();
         renderFastaSection();
-        const btn = getUiElement('af3-v20-btn');
-        const light = getUiElement('af3-status-light');
+        const draft = getUiElement('af3-v20-btn');
+        const retry = getUiElement('af3-retry-btn');
         const text = getUiElement('af3-status-text');
         const footer = getUiElement('af3-footer-msg');
         const section = getUiElement('af3-submission-section');
+        if (!draft || !retry || !text) return;
 
-        if (!btn || !light || !text || isRunning) return;
-
+        draft.disabled = retry.disabled = isWorkflowBusy() || Boolean(submissionBlockReason);
+        getUiElement('af3-v20-count').disabled = isRunning || isPreparingSubmission;
+        if (isRunning) return;
+        draft.textContent = t('startButton');
+        retry.textContent = t('retryButton');
         if (submissionBlockReason) {
-            btn.disabled = true;
-            btn.textContent = t('submissionLocked');
             section.dataset.state = 'blocked';
             text.textContent = t('submissionLocked');
             showMessageError(footer, true, submissionBlockReason);
             return;
         }
-
-        const selected = getSelectedHistoryStatuses();
-        const status = !downloadState.busy && !fastaState.busy && selected.length === 1 ? selected[0] : '';
-        let help;
-
-        if (status === 'saved draft') {
-            currentMode = 'DRAFT';
-            section.dataset.state = 'draft';
-            text.textContent = t('readyDraftStatus');
-            help = t('modeDraftFooter');
-            btn.disabled = false;
-        } else if (status === 'failed') {
-            currentMode = 'FAILED';
-            section.dataset.state = 'failed';
-            text.textContent = t('readyFailedStatus');
-            help = t('modeFailedFooter');
-            btn.disabled = false;
-        } else {
-            currentMode = 'NONE';
-            section.dataset.state = 'standby';
-            text.textContent = t('standbyStatus');
-            help = t('standbyFooter');
-            btn.disabled = true;
+        if (isPreparingSubmission) {
+            section.dataset.state = 'running';
+            text.textContent = t(shouldStop ? 'stoppingButton' : 'historyFilterAligning');
+            showMessageError(footer, false, t(currentMode === 'DRAFT' ? 'modeDraftFooter' : 'modeFailedFooter'));
+            return;
         }
+        const status = isWorkflowBusy() ? '' : getSelectedHistoryStatuses().join();
+        const draftReady = status === 'saved draft', failedReady = status === 'failed';
+        section.dataset.state = draftReady ? 'draft' : failedReady ? 'failed' : 'standby';
+        text.textContent = t(draftReady ? 'readyDraftStatus' : failedReady ? 'readyFailedStatus' : 'standbyStatus');
+        const help = t(draftReady ? 'modeDraftFooter' : failedReady ? 'modeFailedFooter' : 'standbyFooter');
         const error = runProgress.status === 'error';
         showMessageError(footer, error, error ? runProgress.detail || t('batchError') : help);
     }
 
     // --- 主入口 ---
-    async function mainProcess() {
-        if (isRunning || downloadState.busy || fastaState.busy || submissionBlockReason) return;
-        checkSystemStatus();
-        const mode = currentMode;
+    async function mainProcess(mode) {
+        if (isWorkflowBusy() || submissionBlockReason) return;
+        const status = mode === 'FAILED' ? 'failed' : 'saved draft';
         const account = normalizeAccountEmail(readAccountEmail());
-        if (mode !== 'DRAFT' && mode !== 'FAILED') return;
-
-        const countInput = getUiElement('af3-v20-count');
-        const requestedJobs = parseInt(countInput.value, 10) || 10;
-        const maxJobs = confirmStart(requestedJobs);
-        if (!maxJobs) return;
+        const checkActive = () => {
+            if (shouldStop) throw makeStoppedError();
+            if (submissionBlockReason) throw new Error(submissionBlockReason);
+            if (normalizeAccountEmail(readAccountEmail()) !== account) throw new Error(t('accountChanged'));
+        };
+        currentMode = mode;
+        shouldStop = false;
+        isPreparingSubmission = true;
+        runProgress.status = 'idle';
         checkSystemStatus();
-        if (currentMode !== mode || normalizeAccountEmail(readAccountEmail()) !== account) return;
-
-        if (mode === 'DRAFT') {
-            await runDraftSubmission(maxJobs);
-        } else if (mode === 'FAILED') {
-            await runFailedReprocessing(maxJobs);
+        updateRunControls();
+        let maxJobs;
+        try {
+            // Keep the confirmation synchronous when the requested list is already ready.
+            if (getSelectedHistoryStatuses().join() !== status || downloadHistoryLoading(historyStatusRoot(), true)) {
+                await ensureHistoryStatuses(status, checkActive);
+            }
+            checkActive();
+            if (getSelectedHistoryStatuses().join() !== status) throw new Error(t('historyFiltersChanged'));
+            maxJobs = confirmStart(parseInt(getUiElement('af3-v20-count').value, 10) || 10);
+            if (!maxJobs) return;
+            checkActive();
+            if (getSelectedHistoryStatuses().join() !== status) throw new Error(t('historyFiltersChanged'));
+        } catch (error) {
+            if (!isUserStopError(error)) {
+                runProgress.status = 'error'; runProgress.detail = error.message;
+                addLog(error.message, 'error');
+            }
+            return;
+        } finally {
+            isPreparingSubmission = false;
+            updateRunControls();
+            checkSystemStatus();
         }
+        if (mode === 'DRAFT') await runDraftSubmission(maxJobs);
+        else await runFailedReprocessing(maxJobs);
     }
 
     // --- 模式 A: 草稿提交 ---
@@ -4901,25 +5032,11 @@
     // --- 辅助状态管理 ---
     function setRunningState(state) {
         isRunning = state;
-        renderFastaSection();
-        updateAccountSwitchControl();
         batchAccountEmail = state ? normalizeAccountEmail(readAccountEmail()) : null;
         shouldStop = false;
         isPaused = false;
-        const btn = getUiElement('af3-v20-btn');
-        const input = getUiElement('af3-v20-count');
-        if (btn) {
-            if (!state) {
-                btn.textContent = t('startButton');
-                btn.disabled = Boolean(submissionBlockReason);
-                if (input) input.disabled = false;
-                checkSystemStatus();
-            } else {
-                btn.disabled = true;
-                if (input) input.disabled = true;
-                updateBtnText(t('runningButton'));
-            }
-        }
+        checkSystemStatus();
+        if (state) updateBtnText(t('runningButton'));
         updateRunControls();
         addLog(state ? t('runStarted') : t('runEnded'));
     }
@@ -4929,7 +5046,7 @@
         const pauseBtn = getUiElement('af3-pause-btn');
         const stopBtn = getUiElement('af3-stop-btn');
 
-        if (runControls) runControls.style.display = isRunning ? 'flex' : 'none';
+        if (runControls) runControls.style.display = isRunning || isPreparingSubmission ? 'flex' : 'none';
         if (isRunning) {
             const section = getUiElement('af3-submission-section');
             if (section) section.dataset.state = isPaused ? 'paused' : 'running';
@@ -4942,12 +5059,13 @@
             pauseBtn.disabled = !isRunning || shouldStop;
         }
         if (stopBtn) {
-            stopBtn.disabled = !isRunning || shouldStop;
+            stopBtn.textContent = t('stopButton');
+            stopBtn.disabled = (!isRunning && !isPreparingSubmission) || shouldStop;
         }
     }
 
     function updateBtnText(text) {
-        const btn = getUiElement('af3-v20-btn');
+        const btn = getUiElement(currentMode === 'FAILED' ? 'af3-retry-btn' : 'af3-v20-btn');
         if (btn) btn.textContent = text;
     }
 

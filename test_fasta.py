@@ -587,14 +587,44 @@ function assertSafe(){assert(state.predictions===0,'Prediction launched');assert
   assert(!progress.hasAttribute('value'),'Unsafe integer total displayed a percentage');ui('fasta-stop').click();await settled();
   state.rangeOverride=null;state.writeError='manifest.json';ui('fasta-sync').click();await settled();
   assert(progress.hidden&&/write failed/.test(ui('fasta-status').textContent),'Failed save left an animated or successful progress state');
+ }else if(id==='fasta-auto-filters'){
+  const dir=await generate(),group=document.getElementById('filters');
+  group.setAttribute('aria-multiselectable','true');
+  const example=group.firstElementChild.cloneNode(true);example.firstElementChild.textContent='Examples';group.append(example);
+  const selected=()=>Array.from(group.querySelectorAll('[aria-selected="true"]'),n=>n.textContent).sort();
+  const clicks=[];
+  for(const button of group.querySelectorAll('button'))button.onclick=()=>{
+   clicks.push(button.textContent);const names=new Set(selected());
+   if(!names.delete(button.textContent))names.add(button.textContent);filters([...names]);
+  };
+  filters(['Completed','Examples']);await clickFasta('import');
+  assert(selected().join()==='Saved draft'&&manifest(dir).batches[0].status==='imported','Import did not isolate drafts');
+  filters(['In progress','Saved draft']);await importBatch(2);
+  assert(selected().join()==='Saved draft'&&manifest(dir).importComplete,'Batch menu failed to switch filters');
+  filters(['Examples','Completed','Failed']);await clickFasta('sync');
+  assert(manifest(dir).lastHistoryCheck.filters.join()==='completed,failed'&&selected().join()==='Completed,Failed','Valid history filter scope was lost');
+  for(const start of [[],['Examples']]){
+   filters(start);await clickFasta('sync');const check=manifest(dir).lastHistoryCheck;
+   assert(check.filters.join()==='completed,failed,in progress,saved draft'&&check.matched===31,'Empty/example-only history did not recover');
+  }
+  const n=clicks.length;await clickFasta('sync');assert(n===clicks.length,'Valid filters were clicked again');
+  assert(state.uploads.length===2&&state.saves.length===2,'Status changes duplicated a save');
+ }else if(id==='fasta-filter-change'){
+  const dir=await generate(fasta(1)),original=dir.files.get('manifest.json');
+  const draft=document.querySelector('#filters button');
+  for(const interrupt of [()=>ui('fasta-stop').click(),()=>{window.WIZ_global_data.oPEP7c='other@example.com'}]){
+   filters(['Completed']);draft.onclick=()=>{filters(['Saved draft']);interrupt()};
+   await clickFasta('import');window.WIZ_global_data.oPEP7c=owner;
+   assert(!state.uploads.length&&!state.saves.length&&!state.confirms.length&&dir.files.get('manifest.json')===original,'Interrupted filter change continued import');
+  }
  }else if(id==='fasta-context-errors'){
   const dir=await generate(fasta(1)),original=dir.files.get('manifest.json'),search=document.querySelector('[placeholder="Search History"]');
   const blocked=async expected=>{await clickFasta('sync');assert(expected.test(ui('fasta-status').textContent),'Wrong preflight reason: '+ui('fasta-status').textContent);assert(ui('fasta-progress').hidden,'A blocked check left a progress bar running')};
   search.value='test';await blocked(/Search History.*not empty/);search.value='';
   window.WIZ_global_data.oPEP7c='';await blocked(/identify.*account/);window.WIZ_global_data.oPEP7c=owner;renderHistory();
-  filters([]);await blocked(/Select.*History/);filters(['Saved draft']);
+  const group=document.getElementById('filters');group.hidden=true;await blocked(/History/);group.hidden=false;
   const example=document.createElement('mat-chip-option'),exampleButton=document.createElement('button');exampleButton.textContent='Examples';exampleButton.setAttribute('aria-selected','true');example.append(exampleButton);document.getElementById('filters').append(example);
-  await blocked(/Examples/);example.remove();filters(['Saved draft']);
+  exampleButton.disabled=true;await blocked(/History/);example.remove();filters(['Saved draft']);
   const size=document.querySelector('mat-paginator select'),option=new Option('20','20');size.add(option);
   const heading=document.querySelector('th'),url=location.href;state.pageDelay=500;
   for(const [change,restore,reason] of [
@@ -839,7 +869,7 @@ SCENARIOS = [
     'fasta-page-size-material', 'fasta-page-size-material-owns', 'fasta-page-size-material-missing', 'fasta-page-size-material-duplicate',
     'fasta-page-size-material-account', 'fasta-page-size-material-user-change', 'fasta-page-size-material-stop',
     'fasta-page-size-material-stop-late',
-    'fasta-sync-progress', 'fasta-context-errors', 'fasta-empty-history', 'fasta-history-placeholders', 'fasta-history-placeholders-stop', 'fasta-history-ambiguous',
+    'fasta-auto-filters', 'fasta-filter-change', 'fasta-sync-progress', 'fasta-context-errors', 'fasta-empty-history', 'fasta-history-placeholders', 'fasta-history-placeholders-stop', 'fasta-history-ambiguous',
 ]
 SHORT_CASES = {'fasta-batch-partial-account', 'fasta-batch-skip', 'fasta-partial', 'fasta-partial-return-timeout', 'fasta-import-return-timeout', 'fasta-import-return-timeout-zh', 'fasta-unclosed', 'fasta-validation-timeout'}
 

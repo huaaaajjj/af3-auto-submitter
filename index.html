@@ -243,10 +243,10 @@
         <header>
             <h1>🤖 AF3 Auto Submitter</h1>
             <p class="subtitle">AlphaFold Server 批量任务自动提交助手</p>
-            <p class="version-note">本 fork 正式版 5.0.13：FASTA 本地分批、草稿导入与历史核对、明确确认后提交预测、按日期勾选官网下载。移除脚本 ZIP 保存按钮；请把官网 ZIP 集中放入一个文件夹（推荐 results），点击“选择 ZIP 文件夹 / 提取 CSV…”。每次选择目录，先确认结构和 ZIP 路径，再解析指标及确认 CSV 覆盖；独立 ZIP 文件夹无需 manifest。已核实的日期结果仍显示批次编号。</p>
+            <p class="version-note">本 fork 正式版 5.0.14：FASTA 本地分批、草稿导入与历史核对、明确确认后提交预测、按日期勾选官网下载。移除脚本 ZIP 保存按钮；请把官网 ZIP 集中放入一个文件夹（推荐 results），点击“选择 ZIP 文件夹 / 提取 CSV…”。每次选择目录，先确认结构和 ZIP 路径，再解析指标及确认 CSV 覆盖；独立 ZIP 文件夹无需 manifest。已核实的日期结果仍显示批次编号。</p>
             <p class="version-note">升级前请备份油猴脚本及脚本数据；在原已安装条目内更新并核对账号，不要先卸载旧脚本。新建条目不能保证继承原 GM 账号记录。</p>
             <div class="install-actions">
-                <a href="https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js" class="install-btn" target="_blank" rel="noopener noreferrer">安装 / 更新 5.0.13 正式版</a>
+                <a href="https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js" class="install-btn" target="_blank" rel="noopener noreferrer">安装 / 更新 5.0.14 正式版</a>
                 <a href="https://github.com/huaaaajjj/af3-auto-submitter/tree/main" class="install-btn secondary-btn" target="_blank" rel="noopener noreferrer">查看正式源码</a>
                 <a href="https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/" class="install-btn secondary-btn">图文使用指南</a>
             </div>
@@ -265,8 +265,8 @@
                     <p>正文与主要控件放大到 14px；拖动标题栏移动，拖动右下角手柄调节大小。刷新后恢复位置和尺寸，窄屏或缩放时约束在视口内，内容可滚动查看。</p>
                 </div>
                 <div class="feature-card" style="border-left-color: var(--success);">
-                    <h3>🧠 自动模式识别</h3>
-                    <p>能够自动识别当前是“草稿列表”还是“失败列表”，智能切换运行逻辑，无需手动设置。</p>
+                    <h3>🧠 自动切换 History 标签</h3>
+                    <p>点“提交草稿”就切到 Saved draft，点“重跑失败任务”就切到 Failed。即使选错或混选了标签，也可以直接点击功能按钮。</p>
                 </div>
                 <div class="feature-card" style="border-left-color: var(--info);">
                     <h3>♻️ Failed 克隆重提</h3>
@@ -274,7 +274,7 @@
                 </div>
                 <div class="feature-card" style="border-left-color: #f44336;">
                     <h3>🛡️ 启动前确认</h3>
-                    <p>启动前显示当前模式、识别到的任务数量和计划处理数量，确认后才会开始自动操作。</p>
+                    <p>列表刷新后会显示当前模式、识别到的任务数量和处理上限，确认后才会提交预测。</p>
                 </div>
                 <div class="feature-card" style="border-left-color: #9c27b0;">
                     <h3>⏸️ 暂停 / 停止</h3>
@@ -296,8 +296,9 @@
         </section>
 
         <section>
-            <h2>✨ 5.0.13 正式版更新重点</h2>
+            <h2>✨ 5.0.14 正式版更新重点</h2>
             <ul class="release-list">
+                <li>5.0.14 新增“提交草稿”和“重跑失败任务”两个独立按钮。点击功能后，脚本会自动选择所需的 History 标签，等列表刷新后继续。切换中可以停止，账号变化、标签不可用或刷新超时也会停止操作。</li>
                 <li>5.0.13 每批右侧新增“⋯”菜单，可跳过失败批次、直接导入指定批次；从未导入不弹提醒，已保存或确认则显示旧账号与当前账号再确认。换账号重导保留原账号记录，同账号防重复上传不变。摘要按每批最近账号统计；含账号历史的目录请用 v5.0.13 或更新版打开。</li>
                 <li>5.0.12 返回历史首页超时采用中英文专用提示，保留已保存的导入确认，不再误报为“未确认或部分完成”；其他阶段的警告、导入状态及重复导入保护不变。</li>
                 <li>5.0.11 草稿历史完整扫描并检查同名记录后先保存核对结果，再返回首页；返回首页超时仍保留已核实的部分草稿，不提前猜认、不自动重复导入或提交预测。正式核对预算仍为 60 秒。</li>
@@ -335,11 +336,11 @@
                 <li>切换账号后清除旧下载结果和逐个选择队列；已识别账号在提交中变化时停止并锁定启动，避免继续处理。</li>
                 <li>顶部“AF3 自动助手”旁显示当前账号邮箱，页面中的账号信息变化后同步更新；未登录、缺失或存在歧义时显示“未识别”。窄面板自动换行，最多显示两行，完整内容可悬停查看。</li>
                 <li>面板上方是提交任务，下方是下载任务，均不折叠；匹配任务按日期默认折叠，点击日期展开或收起；日期前的复选框仍可按天勾选，折叠不改变选择。</li>
-                <li>仅选中 Saved draft 才显示草稿提交就绪，仅选中 Failed 才显示失败重跑就绪；混选或未选标签时待机并禁用启动，点击启动和确认后均重新核对标签。</li>
+                <li>导入批次和提交草稿自动切换到 Saved draft，重跑失败任务切换到 Failed。查找任务、选择当前批次、应用勾选和“下一任务”自动切换到 Completed。</li>
                 <li>按日期查找任务：起止日期均包含当天，同一天可单独筛选；可按天或逐项核对，再应用到官网勾选。</li>
                 <li>保留合并 ZIP / 分开下载两种方式：合并时一次应用全部勾选；分开时每次只选一个任务，并提供“下一任务”。这两种勾选方式的下载均由用户点击官网原生 Download；脚本不再提供单独的 ZIP 保存操作。</li>
                 <li>应用选择会替换官网已有勾选；官网合并 ZIP 最多 50 个任务，超过时需自行调整，不自动拆批。</li>
-                <li>两个区域分别显示状态：仅选中 Saved draft 时上方显示草稿提交就绪，仅选中 Completed 时下方显示下载就绪；混选或未选标签时均待机。查找或应用下载选择时，运行状态只显示在下方。</li>
+                <li>核对历史时保留已选的有效状态，自动排除 Examples。没有选中有效状态时，脚本会选中所有可用的非示例状态。</li>
                 <li>默认中文界面，并提供 6 种语言选择。</li>
                 <li>拖动标题栏移动面板，拖动右下角手柄调整尺寸；位置与尺寸会在本地保存。</li>
                 <li>实时显示官网 Remaining jobs，预览时优先读取预览额度；无法识别时明确提示。</li>
@@ -354,7 +355,7 @@
             <h2>📖 使用指南</h2>
             
             <h3>1. 观察面板状态</h3>
-            <p>脚本加载后，请留意屏幕右侧浅色面板上的“红绿灯”状态。脚本会告诉您当前能做什么：</p>
+            <p>右侧面板会显示当前列表的状态。即使显示“待机中”，也可以直接点需要的功能。</p>
 
             <div class="status-demo">
                 <!-- 红灯：待机 -->
@@ -362,11 +363,8 @@
                     <span class="light" style="background: var(--danger); box-shadow: 0 0 5px var(--danger);"></span>
                     <span style="color: #ef5350; font-weight: bold;">😴 待机中</span>
                     <div class="status-desc">
-                        👈 <strong>请操作：</strong><br>
-                        在 History 中仅选中<br>
-                        "Saved draft" (草稿)<br>
-                        或 "Failed" (失败)；<br>
-                        下载时仅选中 "Completed"
+                        点击功能后，脚本会自动切换<br>
+                        History 标签并等待列表刷新。
                     </div>
                 </div>
 
@@ -375,9 +373,8 @@
                     <span class="light" style="background: var(--success); box-shadow: 0 0 5px var(--success);"></span>
                     <span style="color: var(--success); font-weight: bold;">🟢 提交草稿</span>
                     <div class="status-desc">
-                        ✅ <strong>就绪：</strong><br>
-                        仅选中 Saved draft。<br>
-                        点击启动将批量提交。
+                        当前列表只显示 Saved draft。<br>
+                        可以核对并提交草稿。
                     </div>
                 </div>
 
@@ -386,37 +383,33 @@
                     <span class="light" style="background: var(--info); box-shadow: 0 0 5px var(--info);"></span>
                     <span style="color: var(--info); font-weight: bold;">🔵 失败重跑</span>
                     <div class="status-desc">
-                        ✅ <strong>就绪：</strong><br>
-                        仅选中 Failed。<br>
-                        点击启动将自动<br><strong>Clone 并重试</strong>。
+                        当前列表只显示 Failed。<br>
+                        可以核对并重跑失败任务。
                     </div>
                 </div>
             </div>
 
             <h3>2. 运行流程</h3>
             <ol>
-                <li><strong>选择状态：</strong> 根据你的需求，在 History 中仅选中 <code>Saved draft</code> 或 <code>Failed</code>；混选或未选标签时无法启动。</li>
-                <li><strong>调整每页显示：</strong> 建议在页面底部将 <code>Rows per page</code> 设置为 <strong>100</strong>，以减少翻页烦恼。</li>
-                <li><strong>选择语言：</strong> 如果需要，可以在面板顶部切换界面语言；默认是中文。</li>
-                <li><strong>设置数量：</strong> 在浅色面板输入框中，输入想要连续处理的任务数量（例如 10）。</li>
-                <li><strong>一键启动：</strong> 确认面板底部提示文字无误后，点击 <strong>启动</strong>。</li>
-                <li><strong>确认摘要：</strong> 启动前会弹出安全摘要，请确认模式和数量正确。</li>
+                <li>核对账号和可用额度，按需用 <code>Search History</code> 限定任务范围。官网复选框不限定提交范围。</li>
+                <li>填写本次处理上限。点<strong>提交草稿</strong>会自动选择 <code>Saved draft</code>，点<strong>重跑失败任务</strong>会自动选择 <code>Failed</code>。</li>
+                <li>等列表刷新，核对运行摘要中的模式、列表行数和处理上限，再确认提交。</li>
                 <li><strong>保持前台：</strong> 脚本运行期间，请勿关闭页面或最小化浏览器，这可能会导致模拟点击失效。</li>
                 <li><strong>查看结果：</strong> 结束后会弹出完成汇总；如果有跳过或失败，可以展开日志查看原因。</li>
             </ol>
 
             <h3>3. 按日期勾选，再用官网下载</h3>
             <ol>
-                <li>在官网 History 中<strong>仅选中 Completed</strong>，按需填写 <code>Search History</code>。未搜索的官网默认 Modified 倒序列表或明确的 Modified 降序，在越过开始日后提前结束；排序不确定时遍历所有分页，保留官网已有的复选框选中状态。</li>
+                <li>按需填写 <code>Search History</code>。查找时脚本自动切换到 <code>Completed</code>。官网按修改时间倒序排列时，扫描会在越过开始日期后提前结束。排序不确定时会遍历所有分页。查找会保留官网已有勾选。</li>
                 <li>在面板下方常驻的“下载任务”区域，选择开始、结束日期，再点<strong>查找任务</strong>。按官网 <code>Modified</code> 显示日期筛选，包含起止当天；填写同一天即可选择一天。</li>
                 <li>结果按日期默认折叠，点击日期查看当天明细；已打开批次目录时，标题显示核实后的“第几批”和匹配数，同日多批分别标注，未匹配时不附加说明；日期前复选框按天勾选，展开后可逐项核对，也可点<strong>全选</strong>或<strong>清空选择</strong>。折叠不改变勾选或逐个下载队列。没有行内 ID 时会逐行打开原生三点菜单、读取 <code>Open results</code> 中的 ID，再关闭自己的菜单；不激活菜单项。同名同时间的不同 ID 任务分别保留。日期无法识别的任务不纳入结果，身份冲突或菜单无法安全读取时停止；查找失败或为空时保留原始提示。</li>
                 <li>选择<strong>合并一个 ZIP（官网最多 50 个）</strong>或<strong>分开下载（逐个勾选）</strong>，再点<strong>应用到官网勾选</strong>并确认替换提示。合并模式勾选全部已核对任务，分开模式每次只勾选一个任务，均<strong>只应用勾选，不发起下载</strong>。</li>
                 <li>合并模式：手动点击官网原生批量 <code>Download</code>。分开模式：核对面板显示的当前任务名称、Modified 时间与序号，手动点击官网原生 <code>Download</code>，完成后点<strong>下一任务</strong>切换勾选，再手动下载。到最后一个任务时“下一任务”禁用。也可直接使用官网任务行的 <code>Download</code>。</li>
-                <li>下方下载区域显示<strong>待机 / 就绪 / 运行中</strong>，仅选中 Completed 时显示下载就绪；上方提交区域独立显示状态。点<strong>停止</strong>会停止查找或应用选择；应用中停止或出错可能留下部分勾选，不会自动恢复旧选择，请先核对官网复选框。</li>
+                <li>下方下载区域显示<strong>待机 / 就绪 / 运行中</strong>，仅选中 Completed 时显示下载就绪。上方提交区域独立显示状态。点<strong>停止</strong>可中断查找或应用选择。应用中停止或出错可能留下部分勾选，请先核对官网复选框。</li>
                 <li>手动下载后，请在浏览器下载列表核对文件保存情况。浏览器询问时，按需允许官网的多个文件下载。</li>
             </ol>
             <p><strong>“应用到官网勾选”和“下一任务”会替换官网原有选择。</strong>合并模式可以应用超过 50 个任务，但官网合并 ZIP 每次最多 <strong>50 个任务</strong>；应用时会提示此限制，请自行减少官网勾选后再下载。这两个勾选操作不点击行下载或批量下载，也不自动拆批或在本地打包；请自行把官网下载文件集中放入 results 等目录。“下一任务”仅切换勾选，不检测文件是否下载成功。</p>
-            <p>下载方式保存在当前浏览器本地。分开模式的队列只在当前页面有效；刷新、重新查找、修改日期、面板勾选、全选、清空、下载方式或官网筛选、搜索、排序、每页数量、复选框，都会使队列失效。面板选择或官网勾选变化后请核对并重新应用；日期或官网列表条件变化后请重新查找。停止或出错不会推进队列；停止后可重新应用，出错后需重新查找。</p>
+            <p>下载方式保存在当前浏览器本地。分开下载队列只在当前页面有效。如果只改了 History 状态，点“下一任务”会自动切回 <code>Completed</code>，核对原勾选后继续。刷新、重新查找、修改日期、搜索、排序、每页数量或切换账号后，需要重新查找并核对。改变面板选择、下载方式或官网复选框后，请重新应用勾选。停止或出错不会推进队列，停止后可重新应用，出错后需重新查找。</p>
             <p>查找和应用选择期间保持页面打开，不要修改官网搜索、筛选、排序或每页数量；需要调整时先停止，再重新查找。应用完成后，可在官网调整勾选并手动下载。</p>
 
             <h3>4. 选择本地 ZIP 文件夹并提取 CSV</h3>
@@ -442,7 +435,7 @@
             <div class="screenshot-gallery">
                 <div class="gallery-item">
                     <img src="./init.png" alt="待机初始状态">
-                    <p>1. 待机状态 (请选择列表)</p>
+                    <p>1. 待机状态（旧版界面）</p>
                 </div>
                 <div class="gallery-item">
                     <img src="./saved_draft.png" alt="批量提交模式">
@@ -474,7 +467,7 @@ git diff --check</code></pre>
                 <strong>浏览器权限：</strong> 使用 Chrome 或 Edge 时，请确认 Tampermonkey 有权限在 <code>alphafoldserver.com</code> 上运行，相关扩展权限和后台运行权限没有被关闭。
             </div>
             <div class="alert">
-                <strong>面板不显示：</strong> 请确认本 fork 的 5.0.13 正式版 已安装且只启用一份，然后刷新 <code>https://alphafoldserver.com/</code>。访问 <code>www.alphafoldserver.com</code> 时也需相应站点权限。
+                <strong>面板不显示：</strong> 请确认本 fork 的 v5.0.14 或更新版已安装且只启用一份，然后刷新 <code>https://alphafoldserver.com/</code>。访问 <code>www.alphafoldserver.com</code> 时也需相应站点权限。
             </div>
             <ul>
                 <li><strong>关于失败重跑：</strong> 脚本通过点击 "Clone and reuse" 实现重跑。该过程会产生页面跳转，速度较慢，请耐心等待脚本“补刀”。</li>
@@ -484,7 +477,7 @@ git diff --check</code></pre>
         </section>
 
         <footer>
-            <p>AF3 Auto Submitter 5.0.13 · 本 fork huaaaajjj/af3-auto-submitter · 原作者 Jiang Siyuan / 上游来源 · MIT 许可证</p>
+            <p>AF3 Auto Submitter 5.0.14 · 本 fork huaaaajjj/af3-auto-submitter · 原作者 Jiang Siyuan / 上游来源 · MIT 许可证</p>
         </footer>
     </div>
 

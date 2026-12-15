@@ -157,10 +157,12 @@ const reviewed=()=>Array.from(ui('download-results').querySelectorAll('input[dat
    return original(name,options);
   };
  }
+ if(id==='results-batch-filter')setFilter('failed');
  const beforeSelection=reviewed(),beforeFiles=new Map(batchDir.files),beforeNative=[...state.selected].sort();
  const before={pickers:fs.pickers,confirms:fs.confirms.length,writers:fs.writerModes.length,menus:state.menus.length,
   clears:state.nativeClears,checkboxes:state.nativeCheckboxClicks,changes:state.nativeInputChanges};
  button.click();await settle();
+ if(id==='results-batch-filter')assert(document.getElementById('completed-filter').getAttribute('aria-selected')==='true','Batch did not restore Completed');
  if(['results-batch-unopened','results-batch-invalid','results-batch-stale','results-batch-stop'].includes(id)){
   assert(reviewed().join()===beforeSelection.join(),'Failed selection discarded the existing choices: '+status());
   if(unopened)assert(status().includes('Open the batch folder'),'Missing-batch guidance was not shown');
@@ -205,7 +207,7 @@ const reviewed=()=>Array.from(ui('download-results').querySelectorAll('input[dat
 })().catch(error=>parent.postMessage({type:'af3-case-result',result:{passed:false,message:error.message}},location.origin));
 </script>'''
 SCENARIOS = [
-    'results-batch-account-history',
+    'results-batch-filter', 'results-batch-account-history',
     'results-batch-rollback', 'results-batch-refresh', 'results-batch-wrong-ids', 'results-batch-unconfirmed', 'results-batch-multiple', 'results-batch-subset', 'results-batch-unopened', 'results-batch-idless', 'results-batch-other-account',
     'results-batch-invalid', 'results-batch-stale', 'results-batch-name', 'results-batch-stop',
     'results-batch-reentry', 'results-batch-language', 'results-batch-queue',

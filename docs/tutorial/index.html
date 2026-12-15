@@ -60,7 +60,7 @@ footer { border-top: 1px solid var(--line); padding-block-start: 1rem; margin-bl
 <body>
 <main>
   <header>
-    <p class="kicker">AF3 自动助手 v5.0.8 · 安装与完整使用指南</p>
+    <p class="kicker">AF3 自动助手 v5.0.14 · 安装与完整使用指南</p>
     <p class="note">账户页每天 23:00 UTC（北京时间 07:00）自动把旧实测记录显示为预计 30 个，待官网核实；页面关闭后下次打开补算，不覆盖原读取值/时间，不累积额度。未测过的账号仍为未知；官网实测优先，旧额度控件跨日后需更新才能重新记录。只影响本地显示，不自动登录、提交或改变官网额度。</p>
     <h1>AF3 自动提交助手使用指南</h1>
     <p class="lead">从安装、准备 FASTA、生成本地批次、导入并核对草稿，到确认提交预测、查找结果、保存 ZIP 和提取 CSV。先按日常流程使用；后面的 50 任务章节是单独的历史实测记录。</p>
@@ -70,7 +70,7 @@ footer { border-top: 1px solid var(--line); padding-block-start: 1rem; margin-bl
       <a href="#start">50 个蛋白实测</a>
       <a href="#resume">实测恢复说明</a>
     </nav>
-    <p class="note"><strong>操作安全：</strong>草稿导入只保存草稿；只有“启动”后的官网提交确认才开始预测并消耗额度。遇到超时、部分保存或锁定时，先核对官网历史，不要盲目重复导入或提交。</p>
+    <p class="note">脚本会根据你点击的功能切换 History 标签，等列表刷新后再继续。导入只保存草稿。点「提交草稿」或「重跑失败任务」后，先核对运行摘要，确认后才会提交预测并消耗额度。遇到超时、部分保存或锁定时，请先核对官网历史。</p>
     <p class="note">以下新增界面截图来自不同批次的操作记录，画面里的 30、60、590 等数字只属于截图当时的清单，不是推荐批量数，也不代表后文 50 任务样例的结果。50 任务实测仍单独记为：已确认导入 30，确认完成预测 15，另 15 个草稿未提交，第二批 20 个未上传。</p>
   </header>
 
@@ -81,7 +81,7 @@ footer { border-top: 1px solid var(--line); padding-block-start: 1rem; margin-bl
       <li>
         <div class="copy">
           <h3>安装脚本并确认账号</h3>
-          <p>使用 Edge 或 Chrome 安装 Tampermonkey，再安装仓库正式版 <code>af3-auto-submitter.user.js</code>。允许扩展在 <code>alphafoldserver.com</code> 运行并刷新页面；标题应显示 <strong>v5.0.8</strong>，顶部当前账号需与本次任务所属账号一致。</p>
+          <p>使用 Edge 或 Chrome 安装 Tampermonkey，再安装仓库正式版 <code>af3-auto-submitter.user.js</code>。允许扩展在 <code>alphafoldserver.com</code> 运行并刷新页面；标题应显示 <strong>v5.0.14</strong>，顶部当前账号需与本次任务所属账号一致。</p>
           <p>使用 InPrivate/无痕窗口时，另行允许 Tampermonkey 在无痕模式运行。若要与普通窗口共享账号目录，按 <a href="https://github.com/huaaaajjj/af3-auto-submitter/blob/main/README.md">README 的升级说明</a> 设置扩展存储；登录 Cookie 仍由浏览器管理。</p>
         </div>
         <div class="media"><p class="note">面板未出现时先检查脚本是否启用、站点权限及当前地址，再刷新官网。只启用一份正式版。</p></div>
@@ -110,7 +110,7 @@ MNPQRSTVWY</pre>
       <li>
         <div class="copy">
           <h3>明确确认后导入下一批为草稿</h3>
-          <p>先在官网关闭弹窗和菜单、清空 <code>Search History</code>，并且只选择 <code>Saved draft</code>。确认顶部账号正确后点<strong>「导入下一批为草稿」</strong>。确认框会列出批次号和任务数；核对无误才点确认。</p>
+          <p>关闭官网弹窗和菜单，清空 <code>Search History</code>。确认账号正确后点<strong>「导入下一批为草稿」</strong>。脚本会自动选择 <code>Saved draft</code>。核对确认框中的批次号和任务数后再确认。</p>
           <p>脚本使用官网原生 <code>Upload JSON</code> 校验后保存草稿；不会自动点击预测提交按钮。导入期间保持页面打开，不操作官网的其他菜单或弹窗。</p>
         </div>
         <div class="media">
@@ -120,8 +120,8 @@ MNPQRSTVWY</pre>
       <li>
         <div class="copy">
           <h3>核对官网历史，不用重复导入来补记录</h3>
-          <p>等待草稿在官网列表中出现。回到面板点<strong>「核对官网历史 / 更新记录」</strong>，按提示清空搜索并选择匹配状态；检查提示中的已确认数/任务数，以及本地清单的「已导入」计数。</p>
-          <p>只有完整匹配当前账号的任务才算核对成功。若看到 <code>Timeout</code>、部分匹配或“需核对”，先查官网当前历史、面板日志及账号；页面筛选不正确时按提示调整后再次核对。<strong>保存结果不确定时不要再上传同一批。</strong></p>
+          <p>等草稿在官网列表中出现，清空搜索，点<strong>「核对官网历史 / 更新记录」</strong>。脚本会保留已选的有效状态，排除 <code>Examples</code>。如果没有选中有效状态，就会选中所有可用的非示例状态。</p>
+          <p>核对当前账号的已确认数、批次任务数和清单的「已导入」计数。遇到 <code>Timeout</code>、部分匹配或「需核对」，先检查账号、官网历史和面板日志，再核对相关状态。<strong>保存结果不确定时不要再上传同一批。</strong></p>
         </div>
         <div class="media">
           <figure><img src="images/first-verified.png" alt="历史核对确认 30 个跟踪任务全部匹配"><figcaption>完全匹配的示例；实际任务数必须与你确认上传的批次一致。</figcaption></figure>
@@ -131,17 +131,17 @@ MNPQRSTVWY</pre>
       <li>
         <div class="copy">
           <h3>检查目标草稿，再启动真实预测</h3>
-          <p>仅选择 <code>Saved draft</code>，清空 <code>Search History</code> 或用唯一前缀过滤，确保官网列表正好是计划处理的草稿；不要把不相关旧草稿混入。核对顶部账号和官网剩余额度。</p>
-          <p>输入「本次数量」后点<strong>「启动」</strong>。运行前摘要会再次显示模式、当前列表行数和处理上限；仔细确认后才继续。官网行复选框不限定脚本提交范围，数量是处理上限。每次提交会消耗官网额度。</p>
+          <p>按需用 <code>Search History</code> 搜索本批任务的唯一前缀，核对账号和剩余额度。官网行复选框不会限定提交范围。</p>
+          <p>输入「本次数量」作为处理上限。点<strong>「提交草稿」</strong>会自动选择 <code>Saved draft</code>。要重跑失败任务，点<strong>「重跑失败任务」</strong>会自动选择 <code>Failed</code>。等列表刷新，核对运行摘要中的模式、行数和处理上限，确认只包含目标任务后再继续。</p>
         </div>
         <div class="media">
-          <figure><img src="images/saved-draft-filter.png" alt="官网仅选择 Saved draft 并清空搜索条件"><figcaption>启动前过滤到目标状态并复核搜索条件。</figcaption></figure>
+          <figure><img src="images/saved-draft-filter.png" alt="官网仅选择 Saved draft 并清空搜索条件"><figcaption>脚本自动选择草稿标签，搜索条件由你决定。</figcaption></figure>
         </div>
       </li>
       <li>
         <div class="copy">
           <h3>等待提交回执，再核对预测完成</h3>
-          <p>提交成功回执代表官网接受了预测请求，<strong>不代表预测已经完成</strong>。任务仍需在官网运行；完成后回到原账号，在历史中选择 <code>Completed</code>，点击「核对官网历史 / 更新记录」并确认完成状态和本地清单。</p>
+          <p>提交成功回执代表官网接受了预测请求，<strong>不代表预测已经完成</strong>。任务仍需在官网运行；完成后回到原账号，确认核对范围包含 <code>Completed</code>，点击「核对官网历史 / 更新记录」并确认完成状态和本地清单。</p>
           <p>暂停只影响后续操作，不能撤回已经发送的请求。遇到失败、超时或启动锁定时先检查官网历史与额度，不要刷新后马上重复点击。v5.0.3 会将新的错误提示短暂闪烁三次；系统开启减少动态效果时只高亮。</p>
         </div>
         <div class="media"><p class="note">汇总中的“已提交”“已完成”“失败”代表不同状态；以官网任务行和「核对官网历史」的结果为准。</p></div>
@@ -155,10 +155,10 @@ MNPQRSTVWY</pre>
       <li>
         <div class="copy">
           <h3>按日期查找并使用官网原生下载</h3>
-          <p>官网仅选择 <code>Completed</code>，按需填写 <code>Search History</code>；在面板「下载任务」输入起止日期后点「查找任务」。日期按官网显示的 <code>Modified</code> 计算，起止日期都包含。</p>
+          <p>按需填写 <code>Search History</code>；在面板「下载任务」输入起止日期后点「查找任务」，脚本自动切换到 <code>Completed</code> 并等待历史刷新。日期按官网显示的 <code>Modified</code> 计算，起止日期都包含。</p>
           <p>打开原批次目录后，日期标题会显示核实后的分批编号和匹配数；同一天有多批会分别标注，未匹配的日期不附加批次说明。核对匹配任务后，可按天选择或全选；「应用到官网勾选」只替换官网复选框，不会下载。之后手动点击官网原生 <code>Download</code>。合并 ZIP 每次最多 50 个任务；分开模式下每下载一个，再点「下一任务」。</p>
         </div>
-        <div class="media"><p class="note">页面搜索、筛选、排序、日期或账号变化后重新查找并核对；应用勾选会替换官网原有选择。</p></div>
+        <div class="media"><p class="note">只改了 History 标签时，「应用到官网勾选」和「下一任务」会自动切回 <code>Completed</code>。搜索、排序、每页数量、日期或账号变化后，请重新查找并核对。应用勾选会替换官网原有选择。</p></div>
       </li>
       <li>
         <div class="copy">
@@ -221,8 +221,8 @@ MNPQRSTVWY</pre>
       <li>
         <div class="copy">
           <h3>清空搜索，导入第一批草稿</h3>
-          <p>清空官网 <code>Search History</code>，只选 <code>Saved draft</code>，关闭已有官网弹窗或菜单。点<strong>「导入下一批为草稿」</strong>，核对确认框中的账号、批次号和任务数。</p>
-          <p>本例是<strong>第 1 批，30 个任务</strong>。确认后才发送该批 JSON 校验并保存草稿；导入草稿不会启动预测，也不要用「提交任务」区的「启动」代替草稿导入。</p>
+          <p>清空官网 <code>Search History</code> 并关闭官网弹窗或菜单。点<strong>「导入下一批为草稿」</strong>，脚本会自动选择 <code>Saved draft</code>。核对确认框中的账号、批次号和任务数。</p>
+          <p>本例是<strong>第 1 批，30 个任务</strong>。确认后脚本才发送该批 JSON 进行校验并保存草稿。预测需要另点「提交草稿」并确认。</p>
         </div>
         <div class="media">
           <figure><img src="images/real50-import-confirm.png" alt="第一批 30 个任务的草稿上传确认，账号已遮盖"><figcaption>草稿上传确认，说明不会启动预测。</figcaption></figure>
@@ -232,7 +232,7 @@ MNPQRSTVWY</pre>
         <div class="copy">
           <h3>先确认草稿入库</h3>
           <p>弹窗关闭不代表保存成功。本次保存后出现了 <code>Timeout</code>，最初只确认到部分记录，没有重传。</p>
-          <p>等官网列表更新后，在原账号清空搜索、保持 <code>Saved draft</code>，点<strong>「核对官网历史 / 更新记录」</strong>，确认了 <strong>30/30</strong>，清单记录「生成 50，已导入 30，已提交 0」。若仍有缺项，先检查官网和日志，不能用反复导入代替核对。</p>
+          <p>等官网列表更新后，在原账号清空搜索，点<strong>「核对官网历史 / 更新记录」</strong>，确认了 <strong>30/30</strong>，清单记录「生成 50，已导入 30，已提交 0」。若仍有缺项，先检查官网和日志，不能用反复导入代替核对。</p>
         </div>
         <div class="media">
           <figure><img src="images/real50-drafts-verified.png" alt="核对确认第一批 30/30，生成 50、已导入 30、已提交 0"><figcaption>草稿入库已核对，预测尚未提交。</figcaption></figure>
@@ -241,8 +241,8 @@ MNPQRSTVWY</pre>
       <li>
         <div class="copy">
           <h3>隔离目标草稿，启动真实预测</h3>
-          <p>仅选 <code>Saved draft</code>，用本批独有的名称前缀筛选。本次搜索 <code>yeast_</code>，逐项核对全部结果正好是新导入的 30 个，没有之前的草稿。若账号中已有同前缀旧任务，应继续核对；无法隔离时不要批量启动。</p>
-          <p><strong>官网勾选不能限定提交范围。</strong>脚本每轮取当前列表首条，后续任务会补入；「本次数量」只是处理上限。核对账号与官网额度后填写数量，点「启动」并检查运行前摘要。</p>
+          <p>用本批独有的名称前缀筛选。本次搜索 <code>yeast_</code>，逐项核对全部结果，确认只有新导入的 30 个草稿。若有同前缀的旧任务，请继续缩小搜索范围。</p>
+          <p><strong>官网勾选不能限定提交范围。</strong>脚本每轮取当前列表首条，后续任务会补入。「本次数量」只是处理上限。核对账号与额度后填写数量，点「提交草稿」。脚本会自动选择 <code>Saved draft</code>，等列表刷新后显示运行摘要。</p>
           <p class="note">这是会消耗官网额度的真实预测。本次计划上限 30，不代表最后 30 个都已提交。</p>
         </div>
         <div class="media">
@@ -264,7 +264,7 @@ MNPQRSTVWY</pre>
       <li>
         <div class="copy">
           <h3>核对预测成功完成的结果</h3>
-          <p>在原账号下清空搜索、取消 <code>Examples</code>，选择需要核对的状态。查看成功结果可选 <code>Completed</code>，再点<strong>「核对官网历史 / 更新记录」</strong>，而不是重新导入。</p>
+          <p>在原账号下清空搜索，确认要核对的范围包含 <code>Completed</code>，再点<strong>「核对官网历史 / 更新记录」</strong>。脚本会保留有效状态并自动排除 <code>Examples</code>。</p>
           <p>官网对应 15 个任务均为 <code>Succeeded</code>。清单写回「已导入 30，已提交 15，已完成 15，失败 0」，包括单链、双链、三链各 5 个。第一批另 15 个仍为草稿，第二批没有上传。</p>
         </div>
         <div class="media">
@@ -291,14 +291,14 @@ MNPQRSTVWY</pre>
         <div class="copy">
           <h3>原账号继续第一批剩余草稿</h3>
           <p>第一批的 15 个已完成预测和另 15 个草稿仍留在原账号。恢复后先核对账号、清单和官网历史，不能把已完成任务当作待提交任务。</p>
-          <p>继续时仅选 <code>Saved draft</code>，筛选并核对未提交的任务；数量不超过实际目标数和当前可用额度。先前报错或结果不明的，先人工核对，再决定是否刷新与继续。</p>
+          <p>先人工核对先前报错或结果不明的任务。用搜索限定未提交的任务，数量不超过实际目标数和当前可用额度。点「提交草稿」后会自动切换到 <code>Saved draft</code>，核对摘要后再确认。</p>
         </div>
         <div class="media"><p class="note"><strong>本样例未继续提交。</strong>没有后续预测结果可供截图；请按上方「检查目标草稿，再启动真实预测」操作，并以官网当前状态为准。</p></div>
       </li>
       <li>
         <div class="copy">
           <h3>另一账号继续未导入的第二批</h3>
-          <p><strong>计划演示，尚未执行。</strong>仅在官网允许的账号使用方式和额度范围内操作，不绕过限制。登录后恢复同一文件夹，核对账号及批次。第 2 批为「待导入」时，切到仅选 <code>Saved draft</code>，检查弹窗应为<strong>第 2 批，20 个任务</strong>。</p>
+          <p><strong>计划演示，尚未执行。</strong>仅在官网允许的账号使用方式和额度范围内操作。登录后恢复同一文件夹，核对账号及批次。第 2 批为「待导入」时，点「导入下一批为草稿」。脚本自动选择 <code>Saved draft</code>，请检查弹窗是否显示<strong>第 2 批，20 个任务</strong>。</p>
           <p>第一批不会随文件夹转移，结果仍需回原账号核对。不重传第一批，不重新生成同名批次，也不跳过「需核对历史」的批次。</p>
         </div>
         <div class="media"><p class="note"><strong>本样例第二批未上传。</strong>上方有另一批次的确认与核对界面示例，不代表本样例第二批已导入，也不证明跨账号操作结果。</p></div>

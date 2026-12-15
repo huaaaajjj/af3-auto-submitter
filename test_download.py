@@ -181,7 +181,10 @@ function showIdentityMenu(button,job){
 function recordReadiness(){const text=ui('download-ready-text')?.textContent;if(text)state.readiness.push(text);const top=ui('status-text')?.textContent;if(top)submissionStatuses.push(top)}
 function nativeCheckbox(jobId){return Array.from(document.querySelectorAll('tbody tr')).find(row=>row.dataset.fixtureJob===jobId)?.querySelector('.mat-column-selected input')}
 function setFilter(name){for(const element of document.querySelectorAll('#filters button'))element.setAttribute('aria-selected',String(element.id===name+'-filter'))}
-for(const element of document.querySelectorAll('#filters button'))element.onclick=()=>setFilter(element.id.replace('-filter',''));
+for(const element of document.querySelectorAll('#filters button'))element.onclick=()=>{
+ if(id==='download-examples-filter')element.setAttribute('aria-selected',String(element.getAttribute('aria-selected')!=='true'));
+ else setFilter(element.id.replace('-filter',''));
+};
 function renderNativeSelection(){
  const target=document.getElementById('native-selection');target.replaceChildren();
  for(const row of document.querySelectorAll('tbody tr')){const checkbox=row.querySelector('.mat-column-selected input');if(checkbox)checkbox.checked=state.selected.has(row.dataset.fixtureJob)}
@@ -445,7 +448,9 @@ async function checkIndividual(){
   else if(id==='download-individual-mode-change')setFormat('combined');
   else if(id==='download-individual-range-change'){ui('download-start').value='2026-11-13';ui('download-start').dispatchEvent(new Event('change',{bubbles:true}))}
   else if(id==='download-individual-search-change')document.getElementById('history-search').value='changed while queue idle';
-  else if(id==='download-individual-filter-change')setFilter('draft');
+  else if(id==='download-individual-filter-change'){
+   setFilter('draft');await pause(650);await next();assertNativeIds([ids[1]]);assertQueueAt(2,ids.length);return;
+  }
   else if(id==='download-individual-page-size-change'){pageSelect.value='20';pageSelect.dispatchEvent(new Event('change',{bubbles:true}));await until(()=>!state.sizePending)}
   else if(id==='download-individual-native-change')nativeCheckbox('newer').click();
   else if(id==='download-individual-native-clear')document.querySelector('#native-selection button[aria-label="Clear selection"]').click();
@@ -531,34 +536,49 @@ async function checkIndividual(){
   assert(groups().every(group=>!group.open)&&selectedReview().length===4,'A new scan did not reset date disclosures');
  }else if(id==='history-status-filters'){
   const filters=Array.from(document.querySelectorAll('#filters button'));
-  const standby='😴 待机中: 请切换页面';
+  const standby='😴 待机中';
   for(let mask=0;mask<32;mask++){
    filters.forEach((node,index)=>node.setAttribute('aria-selected',String(Boolean(mask&(1<<index)))));
    await pause(550);
    const expected=mask===2?'🟢 就绪: 提交草稿':mask===4?'🔵 就绪: 失败任务重跑':standby;
    assert(ui('status-text').textContent===expected,'Wrong top status for filters '+mask+': '+ui('status-text').textContent);
-   assert(ui('v20-btn').disabled===(mask!==2&&mask!==4),'Wrong submit availability for filters '+mask);
+   assert(!ui('v20-btn').disabled&&!ui('retry-btn').disabled,'Wrong submit availability for filters '+mask);
    assert(/就绪/.test(ui('download-ready-text').textContent)===(mask===1),'Wrong download readiness for filters '+mask+': '+ui('download-ready-text').textContent);
   }
   document.getElementById('filters').prepend(document.getElementById('failed-filter').parentElement);
   setFilter('failed');document.getElementById('draft-filter').setAttribute('aria-selected','true');await pause(550);
-  assert(ui('status-text').textContent===standby&&ui('v20-btn').disabled,'Reordered mixed filters enabled failed submission');
+  assert(ui('status-text').textContent===standby&&!ui('v20-btn').disabled,'Reordered mixed filters changed standby controls');
   const unrelated=document.createElement('button');unrelated.setAttribute('aria-selected','true');unrelated.textContent='Saved draft';document.body.prepend(unrelated);
   setFilter('completed');await pause(550);
-  assert(ui('status-text').textContent===standby&&ui('v20-btn').disabled&&/就绪/.test(ui('download-ready-text').textContent),'Unrelated selection changed the independent section states');
+  assert(ui('status-text').textContent===standby&&!ui('v20-btn').disabled&&/就绪/.test(ui('download-ready-text').textContent),'Unrelated selection changed the independent section states');
  }else if(id==='history-status-click'){
-  for(const [mode,extra] of [['draft','failed'],['failed','examples']]){
-   setFilter(mode);await until(()=>!ui('v20-btn').disabled);await pause(550);
-   document.getElementById(extra+'-filter').setAttribute('aria-selected','true');ui('v20-btn').click();
-   assert(state.confirms===0&&state.rowOpens===0,'Stale '+mode+' readiness allowed submission after filter change');
-   assert(ui('v20-btn').disabled,'Click did not refresh mixed-filter readiness');
+  const group=document.getElementById('filters');
+  const selected=()=>Array.from(group.querySelectorAll('[aria-selected="true"]'),n=>n.id).sort().join();
+  for(const [name,mode] of [['v20-btn','draft'],['retry-btn','failed']]){
+   setFilter('completed');document.getElementById('examples-filter').setAttribute('aria-selected','true');
+   const prompts=[];window.confirm=message=>{prompts.push({message,selected:selected()});return false};
+   ui(name).click();ui(name).click();
+   await until(()=>prompts.length===1&&!ui(name).disabled,4500);
+   assert(prompts[0].selected===mode+'-filter'&&(mode==='draft'?/草稿/:/失败/).test(prompts[0].message),'Confirmation used the wrong job list');
+   assert(!state.rowOpens&&!state.menus.length,'Cancelled start opened a job');
+   window.confirm=()=>{state.confirms++;setFilter('completed');return true};
+   ui(name).click();await pause(200);
+   assert(!state.rowOpens&&!state.menus.length&&selected()==='completed-filter'&&ui('stop-btn').disabled,'Filter change during confirmation started a batch');
   }
-  for(const [mode,next] of [['draft','failed'],['failed','draft']]){
-   setFilter(mode);await until(()=>!ui('v20-btn').disabled);await pause(550);
-   window.confirm=()=>{state.confirms++;setFilter(next);return true};
-   ui('v20-btn').click();
-   assert(state.rowOpens===0,'Filter change during confirmation started a different submission mode');
-  }
+  assert(state.confirms===2,'Missing or extra pre-run confirmation');state.confirms=0;
+ }else if(id==='history-status-delay'||id==='history-status-stop'){
+  const draft=document.getElementById('draft-filter');let clicks=0;
+  draft.onclick=()=>{
+   clicks++;setFilter('draft');const spinner=document.createElement('mat-spinner');spinner.textContent='Loading';draft.closest('gdm-af-history').append(spinner);
+   setTimeout(()=>{document.getElementById('rows').lastElementChild.remove();spinner.remove()},450);
+  };
+  const prompts=[];window.confirm=message=>{prompts.push(message);return false};
+  ui('v20-btn').click();await until(()=>clicks===1,2000);
+  assert(ui('fasta-generate').disabled&&ui('download-scan').disabled&&ui('retry-btn').disabled&&ui('account-login').disabled,'Filter change was not exclusive');
+  if(id==='history-status-stop')ui('stop-btn').click();
+  await until(()=>!ui('v20-btn').disabled,4000);await pause(550);
+  assert(clicks===1&&!state.rowOpens&&!state.menus.length&&prompts.length===(id==='history-status-stop'?0:1),'Stopped or pending filter change opened a task');
+  if(prompts.length)assert(/当前页识别任务行：1\b/.test(prompts[0]),'Confirmation used stale rows: '+prompts[0]);
  }else if(id==='download-account-change'||id==='download-account-queue'){
   if(id==='download-account-queue')setFormat('individual');
   await scan();assert(reviewChecks().length===4,'Account fixture did not scan expected jobs');
@@ -658,19 +678,36 @@ async function checkIndividual(){
  }else if(id==='download-zero'||id==='download-empty-history'||id==='download-empty-loading-history'){
   await scan('2020-01-01','2020-01-01');assert(reviewChecks().length===0&&ui('download-apply').disabled,'Zero matches allowed application');assertReviewUnavailable();
   assert(/匹配 0 个/.test(ui('download-status').textContent),'Empty history did not finish a zero-match scan: '+ui('download-status').textContent);
- }else if([...invalidLinkCases,...failedMenuCases,'download-duplicate','download-stable-collision','download-stale-page','download-repeating-page','download-stop-scan','download-context-change','download-noncompleted','download-examples-filter'].includes(id)){
+ }else if([...invalidLinkCases,...failedMenuCases,'download-duplicate','download-stable-collision','download-stale-page','download-repeating-page','download-stop-scan','download-context-change'].includes(id)){
   const selected=[...state.selected];
   await scan();assert(ui('download-apply').disabled,'Incomplete/ambiguous/unsupported scan allowed application');assertReviewUnavailable();
   assert(state.nativeCheckboxClicks===0&&state.nativeInputChanges===0&&state.nativeClears===0,'Failed scan modified native selection');assertNativeIds(selected);
   ui('download-apply').disabled=false;await apply();
   assert(state.nativeCheckboxClicks===0&&state.nativeInputChanges===0&&state.nativeClears===0,'Forced Apply bypassed a failed scan');assertNativeIds(selected);
+ }else if(['download-noncompleted','download-examples-filter','download-multi-filter','download-ambiguous-filter'].includes(id)){
+  const group=document.getElementById('filters'),clicks=[];
+  group.addEventListener('click',e=>clicks.push(e.target.id));
+  if(id==='download-multi-filter'){
+   for(const button of group.querySelectorAll('button')){
+    button.setAttribute('aria-selected',String(button.id!=='completed-filter'));
+    button.onclick=()=>button.setAttribute('aria-selected',String(button.getAttribute('aria-selected')!=='true'));
+   }
+  }
+  if(id==='download-ambiguous-filter'){setFilter('draft');group.append(group.firstElementChild.cloneNode(true))}
+  await scan();
+  if(id==='download-ambiguous-filter')assert(!clicks.length&&!reviewChecks().length&&ui('download-apply').disabled,'Ambiguous status was clicked');
+  else{
+   assert(group.querySelectorAll('[aria-selected="true"]').length===1&&group.querySelector('[aria-selected="true"]').id==='completed-filter'&&selectedReview().length===4,'Find jobs did not isolate Completed: '+ui('download-status').textContent);
+   assert(clicks.length===new Set(clicks).size,'Status chip repeatedly clicked');
+  }
+  assert(!state.nativeCheckboxClicks&&!state.nativeClears&&!state.confirms,'Filter switching changed website selections');
  }else if(id==='download-ready-states'){
   await until(()=>/就绪|ready/i.test(ui('download-ready-text').textContent));
   setFilter('draft');await until(()=>/待命|待机|等待|waiting|standby/i.test(ui('download-ready-text').textContent));
   setFilter('completed');await scan();
   assert(state.readiness.some(text=>/运行|进行|正在|running|loading|scanning|applying/i.test(text)),'Scan omitted running state');
   await apply();await until(()=>/就绪|ready|官网|website/i.test(ui('download-ready-text').textContent));
-  assert(ui('status-text').textContent==='😴 待机中: 请切换页面'&&submissionStatuses.every(text=>text==='😴 待机中: 请切换页面'),'Download activity replaced the submission status');
+  assert(ui('status-text').textContent==='😴 待机中'&&submissionStatuses.every(text=>text==='😴 待机中'),'Download activity replaced the submission status');
  }else{
   const single=id==='download-single-day';await scan(single?'2026-11-13':'2026-11-12','2026-11-13');
   const expected=id==='download-over-fifty'?51:single?2:['download-unknown-date','download-calendar-invalid','download-clock-invalid'].includes(id)?3:4;
@@ -701,9 +738,11 @@ async function checkIndividual(){
   }else if(id==='download-changed-range'){
    ui('download-start').value='2026-11-13';ui('download-start').dispatchEvent(new Event('change',{bubbles:true}));
    await apply();assert(state.nativeCheckboxClicks===0&&state.confirms===0&&reviewChecks().length===0&&ui('download-apply').disabled,'Changed date range reused prior results');
-  }else if(id==='download-changed-filter'||id==='download-changed-search'||id==='download-changed-page-size'){
-   if(id==='download-changed-filter')setFilter('draft');
-   else if(id==='download-changed-search')document.getElementById('history-search').value='changed after scan';
+  }else if(id==='download-changed-filter'){
+   setFilter('draft');await apply();assertNativeIds(rangeIds);
+   assert(state.confirms===1&&document.getElementById('completed-filter').getAttribute('aria-selected')==='true','Apply failed to restore the reviewed filter');
+  }else if(id==='download-changed-search'||id==='download-changed-page-size'){
+   if(id==='download-changed-search')document.getElementById('history-search').value='changed after scan';
    else{pageSelect.value='20';pageSelect.dispatchEvent(new Event('change',{bubbles:true}));await until(()=>!state.sizePending)}
    await apply();assert(state.nativeCheckboxClicks===0&&state.nativeClears===0&&state.confirms===0,'Changed context applied old results');
    assert(selectedReview().length===4,'Changed context lost review choices');
@@ -788,7 +827,8 @@ async function checkIndividual(){
 SCENARIOS = [
     'panel-sections', 'download-date-folding',
     'download-account-change', 'download-account-queue',
-    'history-status-filters', 'history-status-click',
+    'history-status-filters', 'history-status-click', 'history-status-delay', 'history-status-stop',
+    'download-multi-filter', 'download-ambiguous-filter',
     'download-page-size-native', 'download-page-size-already', 'download-page-size-native-missing',
     'download-page-size-last-page',
     'download-page-size-material', 'download-page-size-material-owns', 'download-page-size-context', 'download-page-size-user-change',
