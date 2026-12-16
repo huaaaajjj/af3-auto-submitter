@@ -9,7 +9,8 @@ const end = source.indexOf('    // --- End local score extraction.', start);
 assert(start > 0 && end > start, 'Score module boundaries changed');
 let now = 0, timerYields = 0;
 const context = vm.createContext({
-  Blob, TextDecoder, Uint8Array, Uint32Array, DataView, ArrayBuffer,
+  Blob, TextDecoder, Uint8Array, Uint32Array, DataView, ArrayBuffer, ReadableStream,
+  document: { hidden: false },
   performance: {now: () => now},
   downloadState: { stop: false },
   makeStoppedError: () => Object.assign(Error('stopped'), { isUserStop: true }),
@@ -17,7 +18,7 @@ const context = vm.createContext({
   sleep: () => { timerYields++; return new Promise(setImmediate); },
   t: (key, vars = {}) => key + ': ' + JSON.stringify(vars),
 });
-vm.runInContext(source.slice(start, end) + '\nglobalThis.core = {scoreRound,scoreCsv,scoreStructure,scoreOutputs,scoreBest,scoreCheck,scoreCrc};', context);
+vm.runInContext(source.slice(start, end) + '\nglobalThis.core = {scoreRound,scoreCsv,scoreStructure,scoreOutputs,scoreBest,scoreCheck,scoreCrc,scoreZipReader,scoreReadJson,SCORE_READ_WINDOW};', context);
 const c = context.core;
 const stored = new Uint8Array(2 * 1024 * 1024 + 5);
 assert.equal(await c.scoreCrc(stored), 0x9087e138, 'CRC32 across block boundaries');
@@ -69,8 +70,38 @@ assert(standalone.outputs.find(output=>output.name==='all_scores.csv').text.incl
 assert.equal(standalone.outputs.find(output=>output.name==='all_scores_missing.csv').text.trim().split(String.fromCharCode(13,10)).length, 1);
 const noMissing = c.scoreOutputs([{name:'one.zip',rows:[row('wanted',.8)],pairs:[]}],{batches:[{jobs:[{name:'wanted',header:'wanted'}]}]});
 assert.equal(noMissing.outputs.at(-1).text,'﻿fasta_header,norm_key,n_jobs_found,n_fasta_copies\r\n', 'Empty missing table must replace stale findings');
+// A stored JSON larger than a window, with a local extra field and a header
+// crossing the first window. Verify the actual reads as well as the parsed bytes.
+{
+  const windowSize = c.SCORE_READ_WINDOW;
+  const name = 'test_full_data_0.json', nameBytes = new TextEncoder().encode(name);
+  const extra = new Uint8Array([0xfe, 0xca, 2, 0, 12, 34]);
+  const header = new Uint8Array(30), view = new DataView(header.buffer);
+  const payload = new Uint8Array(windowSize + 257).fill(32);
+  payload.set(new TextEncoder().encode('{"value":'));
+  payload.set(new TextEncoder().encode('123}'), payload.length - 4);
+  const crc = await c.scoreCrc(payload);
+  view.setUint32(0, 0x04034b50, true);
+  view.setUint32(14, crc, true);
+  view.setUint32(18, payload.length, true);
+  view.setUint32(22, payload.length, true);
+  view.setUint16(26, nameBytes.length, true);
+  view.setUint16(28, extra.length, true);
+  const offset = 15;
+  const file = new Blob([new Uint8Array(offset), header, nameBytes, extra, payload]);
+  const timing = { reads: 0, readMs: 0, inflateMs: 0, jsonMs: 0 };
+  const read = c.scoreZipReader(file, timing);
+  await read(0, 30);
+  const entry = { name, nameBytes, start: offset, limit: file.size, crc, flags: 0, method: 0,
+    compressed: payload.length, length: payload.length };
+  const result = await c.scoreReadJson(file, entry, read, timing);
+  assert.equal(result.value, 123, 'Lost JSON bytes at a window boundary');
+  assert.equal(timing.reads, 3, 'Expected one prefix and two payload windows');
+  await assert.rejects(c.scoreReadJson(file, {...entry, limit: file.size - 1}, read, timing), /scoreInvalidZip/);
+  await assert.rejects(read(file.size - 1, 2), /scoreInvalidZip/, 'Reading past EOF must fail');
+}
 now += 20;
 context.scheduler = {yield: async () => { context.downloadState.stop = true; }};
 await assert.rejects(c.scoreCrc(stored), /stopped/, 'A stop received while yielded must interrupt CRC');
 assert.throws(() => c.scoreCheck(), /stopped/);
-console.log('PASS score core: CRC32, time slicing, Python rounding, single/multi-chain stats, CSV escaping, best selection, manifest matching, collisions and stop');
+console.log('PASS score core: ZIP windows, CRC32, time slicing, Python rounding, single/multi-chain stats, CSV escaping, best selection, manifest matching, collisions and stop');

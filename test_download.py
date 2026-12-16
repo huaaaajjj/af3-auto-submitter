@@ -207,6 +207,10 @@ function renderNativeSelection(){
  target.append(row);
 }
 function nativeSelectionChanged(job,checkbox){
+ if(id==='download-delayed-count'&&!state.delayedCount){
+  state.delayedCount=true;
+  setTimeout(()=>nativeSelectionChanged(job,checkbox),180);return;
+ }
  state.nativeInputChanges++;checkbox.checked?state.selected.add(job.id):state.selected.delete(job.id);renderNativeSelection();recordReadiness();
  if(id==='download-menu-apply-extra-selection'&&state.phase==='active'&&!state.stopTriggered){state.stopTriggered=true;state.selected.add('old-tail-0');renderNativeSelection()}
  if(id==='download-menu-rerender'||id==='download-individual-menu-rerender'){state.rerenders=(state.rerenders||0)+1;renderRows()}
@@ -859,7 +863,7 @@ SCENARIOS = [
     'download-cancel-apply', 'download-confirm-context-change', 'download-clear-failure', 'download-partial-error',
     'download-stop-apply', 'download-stop-restart', 'download-apply-native-change',
     'download-apply-context-change', 'download-apply-metadata-change', 'download-apply-offpage-metadata-change',
-    'download-repeat-apply', 'download-over-fifty', 'download-manual-native',
+    'download-repeat-apply', 'download-delayed-count', 'download-over-fifty', 'download-manual-native',
     'download-ready-states',
     'download-format-default', 'download-format-persistence',
     'download-individual-sequence', 'download-individual-official-links', 'download-individual-subset',

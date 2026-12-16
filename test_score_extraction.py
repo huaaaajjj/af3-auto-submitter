@@ -97,6 +97,14 @@ def flat_entries(entries):
     entries.update(flattened)
 
 
+def reordered(entries):
+    # Summaries precede their requests and details, and the higher-numbered tied model comes first.
+    entries['protein_b/fold_protein_b_summary_confidences_1.json']['ranking_score'] = .9
+    descending = sorted(entries.items(), reverse=True)
+    entries.clear()
+    entries.update(descending)
+
+
 def null_iptm(entries):
     for key, value in entries.items():
         if 'summary_confidences' in key:
@@ -105,7 +113,7 @@ def null_iptm(entries):
 
 FIXTURES = {name: base64.b64encode(data).decode('ascii') for name, data in {
     'one': make_zip(), 'two': make_zip(2), 'stored': make_zip(compression=zipfile.ZIP_STORED),
-    'flat': make_zip(change=flat_entries),
+    'flat': make_zip(change=flat_entries), 'reordered': make_zip(change=reordered),
     'bzip': make_zip(compression=zipfile.ZIP_BZIP2), 'duplicate': make_zip(3),
     'crc': mutate(make_zip(compression=zipfile.ZIP_STORED), 'crc'),
     **{kind: mutate(make_zip(), kind) for kind in ('deflate-crc', 'deflate-short', 'deflate-long', 'deflate-truncated', 'deflate-extra')},
@@ -275,6 +283,11 @@ async function table(name){
  }
  if(id==='score-no-picker')window.showDirectoryPicker=undefined;
  if(id==='score-no-decompressor')window.DecompressionStream=undefined;
+ if(id==='score-buffered'){
+  const stream=Blob.prototype.stream;
+  fs.streams=0;
+  Blob.prototype.stream=function(){fs.streams++;return stream.call(this)};
+ }
  if(id==='score-stop-inflate'){
   const read=ReadableStreamDefaultReader.prototype.read;
   ReadableStreamDefaultReader.prototype.read=async function(){
@@ -289,13 +302,19 @@ async function table(name){
  ui('download-extract').click();
  await waitFor(()=>ui('download-stop').hidden,'Extraction did not finish',60000);fs.unlock?.();
  const status=uiStatus();
- const success=['score-extract','score-existing','score-reuse','score-stored','score-flat','score-missing-full','score-null-iptm','score-standalone','score-nested','score-unrelated-open','score-picker-default','score-duplicate-basenames','score-reentry','score-progress'].includes(id);
+ const success=['score-extract','score-existing','score-reuse','score-buffered','score-reordered','score-stored','score-flat','score-missing-full','score-null-iptm','score-standalone','score-nested','score-unrelated-open','score-picker-default','score-duplicate-basenames','score-reentry','score-progress'].includes(id);
  if(id==='score-local-manifest'){
   const best=await table('all_scores.csv'),missing=await table('all_scores_missing.csv'),ix=key=>best[0].indexOf(key);
   assert(fs.commits.length===7&&best.length===3&&missing.length===1&&status.includes('missing manifest jobs: 0'),'Chosen folder own manifest was overridden by the opened parent: '+status);
   assert(best[1][ix('job')]==='protein_b'&&best[1][ix('in_fasta')]==='yes'&&best[2][ix('job')]==='protein_a','Own manifest order/membership was not preserved');
  }else if(success){
   assert(fs.commits.length===(['score-nested','score-duplicate-basenames'].includes(id)?9:7),'Expected 7 CSV commits, got '+fs.commits+'; '+status);
+  if(id==='score-buffered'){
+   assert(fs.contentReads===2,'Expected one read per small ZIP, got '+fs.contentReads);
+   assert(fs.streams===0,'Cached entries still open Blob streams: '+fs.streams);
+   const logs=[...ui('log-body').querySelectorAll('[data-level=debug]')].filter(n=>n.textContent.includes('ZIP parsed'));
+   assert(logs.length===2&&logs.every(n=>/File reads \(1\) took \d+ ms, inflate and CRC \d+ ms, JSON decode and parse \d+ ms, statistics \d+ ms/.test(n.textContent)),'Missing timings or ZIP tail not reused');
+  }
   const best=await table('all_scores.csv'),all=await table('all_scores_all_models.csv'),missing=await table('all_scores_missing.csv');
   assert(best.length===3&&all.length===(['score-nested','score-duplicate-basenames'].includes(id)?13:9)&&missing.length===(standalone?1:2),'Wrong best/all/missing counts');
   const ix=key=>best[0].indexOf(key);
@@ -305,6 +324,11 @@ async function table(name){
   assert(best[1][ix('peptide')]==='GAVLIPFYW'&&best[1][ix('n_chains')]==='2'&&Number(best[1][ix('pae_inter_mean')])===4.5,'Missing sequence/PAE metrics');
   const one=await table('folds_one_scores_best.csv'),pairs=await table('folds_one_scores_pairs.csv');
   assert(one[1][one[0].indexOf('job')]==='protein_b'&&one[2][one[0].indexOf('model')]==='1'&&pairs.length===9,'Wrong per-ZIP best or directed pair rows');
+  if(id==='score-reordered'){
+   assert(one[1][one[0].indexOf('model')]==='0','Physical order changed the winner of a tie');
+   assert(one[1][one[0].indexOf('short_peptide')]==='GAVLIPFYW'&&one[1][one[0].indexOf('pae_inter_mean')]==='4.5','Request or details after a summary were not linked');
+   assert(pairs.slice(1).map(row=>row.slice(0,2).join('/')).join(',')==='protein_a/0,protein_a/0,protein_a/1,protein_a/1,protein_b/0,protein_b/0,protein_b/1,protein_b/1','Pair CSV did not preserve filename order');
+  }
   if(id==='score-missing-full')assert(one[1][one[0].indexOf('n_tokens')]==='','Missing full-data file fabricated structural metrics');
   if(id==='score-null-iptm')assert(one[1][one[0].indexOf('iptm')]==='','Null ipTM was converted to a score');
   assert(fs.confirms.length===2&&fs.confirms[0].includes('.zip'),'Missing folder-preview confirmation before extraction');
@@ -360,7 +384,7 @@ async function table(name){
 </script>'''
 CASE = CASE.replace('__FIXTURES__', json.dumps(FIXTURES))
 SCENARIOS = [
-    'score-progress', 'score-local-manifest', 'score-local-manifest-invalid', 'score-cleanup-failure', 'score-stop-cleanup-failure', 'score-picker-stop', 'score-reentry', 'score-preview-change', 'score-duplicate-basenames', 'score-standalone', 'score-nested', 'score-unrelated-open', 'score-scan-cancel', 'score-picker-default', 'score-extract', 'score-stored', 'score-flat', 'score-reuse', 'score-reuse-no-picker', 'score-existing', 'score-cancel',
+    'score-progress', 'score-buffered', 'score-reordered', 'score-local-manifest', 'score-local-manifest-invalid', 'score-cleanup-failure', 'score-stop-cleanup-failure', 'score-picker-stop', 'score-reentry', 'score-preview-change', 'score-duplicate-basenames', 'score-standalone', 'score-nested', 'score-unrelated-open', 'score-scan-cancel', 'score-picker-default', 'score-extract', 'score-stored', 'score-flat', 'score-reuse', 'score-reuse-no-picker', 'score-existing', 'score-cancel',
     'score-picker-cancel', 'score-picker-denied', 'score-no-picker', 'score-no-decompressor',
     'score-missing-results', 'score-bad-manifest', 'score-empty', 'score-corrupt', 'score-crc',
     'score-deflate-crc', 'score-deflate-short', 'score-deflate-long', 'score-deflate-truncated', 'score-deflate-extra', 'score-stop-inflate',

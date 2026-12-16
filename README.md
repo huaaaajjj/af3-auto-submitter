@@ -2,7 +2,7 @@
 
 在 [AlphaFold Server](https://alphafoldserver.com/) 上分批导入 FASTA、提交草稿、重跑失败任务，并把下载的结果 ZIP 汇总为 CSV。脚本通过 Tampermonkey 运行，面板支持中文、英文、日文、韩文、西班牙文和法文。
 
-**[安装或更新 v5.0.15](https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js)** · [图文使用指南](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/) · [版本记录](https://github.com/huaaaajjj/af3-auto-submitter/releases) · [反馈问题](https://github.com/huaaaajjj/af3-auto-submitter/issues)
+**[安装或更新 v5.0.16](https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js)** · [图文使用指南](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/) · [版本记录](https://github.com/huaaaajjj/af3-auto-submitter/releases) · [反馈问题](https://github.com/huaaaajjj/af3-auto-submitter/issues)
 
 本项目基于 [Jiang Siyuan 的 AF3 Auto Submitter](https://github.com/siyuanj/af3-auto-submitter) 开发。感谢原作者开放源码，详见[致谢](#致谢)。
 
@@ -20,7 +20,7 @@
 
 1. 在桌面版 Edge 或 Chrome 中安装 [Tampermonkey](https://www.tampermonkey.net/)，按浏览器提示允许用户脚本运行。
 2. 点击[安装正式版](https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js)，在 Tampermonkey 中确认。只启用一份 AF3 脚本。
-3. 打开 [AlphaFold Server](https://alphafoldserver.com/)，登录并刷新。保留官网英文界面，关闭自动翻译。看到「AF3 自动助手 v5.0.15」后，核对顶部邮箱和官网剩余额度。
+3. 打开 [AlphaFold Server](https://alphafoldserver.com/)，登录并刷新。保留官网英文界面，关闭自动翻译。看到「AF3 自动助手 v5.0.16」后，核对顶部邮箱和官网剩余额度。
 
 **从旧版升级时先备份脚本和脚本数据。** 请保留原条目。如果安装器显示「新安装」，可把完整新版源码粘贴到原脚本编辑器并保存。新建条目可能无法读取原来的账号、备注和额度记录。[查看权限与升级说明](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/#install)
 
@@ -52,7 +52,7 @@ GAVLIPFYWSTCMNQDEKRH
 
 用官网 `Search History` 把列表缩小到目标任务。**官网复选框只用于下载，不能限制提交范围。** 首次建议将「本次数量」改成 `1`，检查账号和额度，再选择对应按钮。
 
-| 面板操作 | v5.0.15 自动选择的 History 标签 |
+| 面板操作 | v5.0.16 自动选择的 History 标签 |
 | --- | --- |
 | 导入草稿、提交草稿 | `Saved draft` |
 | 重跑失败任务 | `Failed` |
@@ -75,6 +75,7 @@ GAVLIPFYWSTCMNQDEKRH
 | 刷新后找不到批次 | 点「打开已有批次文件夹」，选择直接包含 `manifest.json` 的目录，保留原文件名和内容 |
 | 超时、部分导入或「需要人工核对」 | 先导出日志，核对官网历史和实际额度。确认结果前不要重传或反复点 `Confirm` |
 | 「选择当前批次」没有匹配 | 确认原账号、目录、日期和搜索条件。若缺任务 ID，清空搜索并核对历史，然后重新查找 |
+| ZIP 解析很慢 | 在「日志」中找到 `DEBUG` 级别的「ZIP 解析完成」，查看文件读取次数、各阶段耗时和页面是否在后台 |
 | 缺失表只有表头 | 查看提取时是否显示「已关联清单」。未关联时无法判断是否有任务缺失 |
 
 [更多排查方法](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/#faq) · [文件格式、指标、资源限制和本地测试](docs/reference.md) · [50 个任务的历史示例](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/#start)

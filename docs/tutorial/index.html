@@ -36,7 +36,7 @@
     </nav>
     <article>
       <header id="daily" class="guide-intro">
-        <a class="version" href="https://github.com/huaaaajjj/af3-auto-submitter/releases">AF3 自动助手 · v5.0.15</a>
+        <a class="version" href="https://github.com/huaaaajjj/af3-auto-submitter/releases">AF3 自动助手 · v5.0.16</a>
         <h1>从 FASTA 到结果汇总</h1>
         <p class="intro">第一次使用时，先用示例文件生成本地批次，检查文件和任务数。这一步无需上传序列。</p>
         <p>已有官网草稿可直接看<a href="#submit">提交与重跑</a>。上次中断了，就从<a href="#resume">恢复进度</a>继续。已下载结果可直接<a href="#csv">提取 CSV</a>。</p>
@@ -140,6 +140,7 @@ GAVLIPFYWSTCMNQDEKRH</code></pre>
           <dt>已提交</dt><dd>官网已接受预测请求。留意 <code>In progress</code>、<code>Completed</code> 或 <code>Failed</code>。</dd>
           <dt>已完成</dt><dd>官网显示 <code>Completed</code>。若要同步批次进度，请清空搜索，将 <code>Completed</code> 纳入筛选，再点「核对官网历史 / 更新记录」。</dd>
         </dl>
+        <p>脚本在预览就绪后逐个提交。若提示预览名称不符或失败任务列表发生变化，请先核对官网历史，再重新选择范围。若官网已确认提交但预览仍未关闭，请勿再次点击确认。</p>
         <p>暂停会让脚本在继续处理前等待。停止也无法撤回已经发送的请求。若显示「需要人工核对」，请先按<a href="#faq">异常处理说明</a>核对历史和额度。</p>
       </section>
 
@@ -233,6 +234,11 @@ GAVLIPFYWSTCMNQDEKRH</code></pre>
         <details>
           <summary>为什么「选择当前批次」选不到已经完成的任务？</summary>
           <p>先核对目录和登录账号，再确认日期范围覆盖官网的 <code>Modified</code> 日期。若缺少任务 ID，请清空搜索，选中 <code>Completed</code> 后核对历史，再重新查找。若清单中没有导入记录，可改为手动选择搜索结果。</p>
+        </details>
+        <details>
+          <summary>怎样查看每个 ZIP 花了多少时间？</summary>
+          <p>每个压缩包解析完成后，展开「日志」，找到 <code>DEBUG</code> 级别的「ZIP 解析完成」。这条记录列出文件读取次数、读取耗时、解压和校验耗时、JSON 解码和解析耗时、统计耗时，以及脚本是否检测到页面在后台。</p>
+          <p>如果只想测速，在第二次确认时取消写入即可。反馈速度问题时，请附上这条记录并遮盖文件名。</p>
         </details>
         <details>
           <summary>选择文件夹后没有生成 CSV？</summary>

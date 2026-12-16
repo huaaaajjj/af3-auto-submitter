@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AF3 Auto Submitter (huaaaajjj)
 // @namespace    https://github.com/huaaaajjj/af3-auto-submitter
-// @version      5.0.15
+// @version      5.0.16
 // @description  正式版：FASTA 分批保存与草稿导入、提交确认、按日期勾选官网下载、选择本地 ZIP 文件夹提取指标 CSV。
 // @author       Jiang Siyuan; huaaaajjj
 // @homepageURL  https://github.com/huaaaajjj/af3-auto-submitter
@@ -23,7 +23,7 @@
     'use strict';
 
     // --- 配置 ---
-    const SCRIPT_VERSION = '5.0.15';
+    const SCRIPT_VERSION = '5.0.16';
     // ponytail: keep v3 storage/DOM identifiers for upgrades; public releases use main.
     const CONTAINER_ID = 'af3-dev-panel';
     const PANEL_ROOT_ID = 'af3-dev-panel-root';
@@ -32,8 +32,7 @@
     const LANGUAGE_KEY = `${CONTAINER_ID}-language`;
     const DOWNLOAD_FORMAT_KEY = `${CONTAINER_ID}-download-format`;
     const ACCOUNTS_KEY = `${CONTAINER_ID}-accounts-v1`;
-    const WAIT_FOR_MODAL = 2000;
-    const WAIT_FOR_PAGE_LOAD = 3000; // 跳转等待时间
+    const PREVIEW_TIMEOUT = 8000;
     const SUBMISSION_TIMEOUT = 60000;
     // -----------
 
@@ -57,6 +56,7 @@
             verifyingSubmission: "等待官网确认…",
             submissionLocked: "需要人工核对",
             submissionNotReady: "提交按钮已失效或不可用，未提交。",
+            submissionNameChanged: "预览名称与所选草稿不一致，已停止，未提交。",
             submissionUncertain: "提交结果尚未确认，已停止且锁定启动。请先人工核对历史记录与额度，再刷新页面；不要直接重试。",
             submissionServerError: "官网报告提交错误：{message}。已停止且锁定启动，请核对历史记录与额度后刷新。",
             draftListUnchanged: "官网已报告成功，但草稿列表未更新。已停止且锁定启动，未再次提交；请核对历史记录后刷新。",
@@ -118,9 +118,8 @@
             listEmptyDetail: '列表已空，已停止处理。',
             listEmptyLog: '列表已空，停止处理',
             foundContinue: '找到 Continue and preview job，准备点击',
-            missingContinue: '未找到 Continue 按钮，跳过当前行',
+            missingContinue: 'Continue 按钮未就绪，已停止。',
             quotaFull: '配额已满',
-            missingConfirm: 'Confirm 未出现，跳过当前行',
             foundConfirm: '找到 Confirm and submit，准备提交',
             draftDone: '第 {index} 个草稿提交完成',
             draftUnconfirmed: '第 {index} 个草稿提交后未确认列表更新',
@@ -129,9 +128,11 @@
             failedAllDoneDetail: '已处理完当前页所有 Failed 任务。',
             failedAllDoneLog: '已处理完当前页所有 Failed 任务',
             missingMenu: '第 {index} 行找不到菜单按钮，跳过',
-            missingClone: '第 {index} 行未找到 Clone 选项，跳过',
-            missingCloneContinue: 'Clone 后未找到 Continue 按钮，跳过当前任务',
-            missingConfirmError: '提交确认框未弹出',
+            missingClone: '第 {index} 行未找到可用的 Clone 选项，已停止。',
+            missingCloneContinue: '克隆后 Continue 按钮未就绪，已停止。',
+            missingConfirmError: '提交预览未就绪，已停止，未提交。',
+            previewStillOpen: '官网已确认提交，但预览仍未关闭。已停止，请核对历史记录。',
+            failedListChanged: '失败任务列表已变化，已停止重跑。请核对历史记录。',
             failedSubmitted: '第 {index} 个失败任务已提交',
             failedStopped: '失败重跑停止：{message}',
             runStarted: '运行开始',
@@ -147,6 +148,7 @@
             verifyingSubmission: "Waiting for server confirmation…",
             submissionLocked: "Manual review required",
             submissionNotReady: "The submit button is no longer available. Nothing was submitted.",
+            submissionNameChanged: "The preview name differs from the selected draft. Stopped without submitting.",
             submissionUncertain: "Submission is unconfirmed. The batch stopped and Start is locked. Check history and quota manually before reloading; do not retry blindly.",
             submissionServerError: "Server reported a submission error: {message}. The batch stopped and Start is locked. Check history and quota before reloading.",
             draftListUnchanged: "The server reported success, but the draft list did not update. The batch stopped and Start is locked. No repeat submission was sent; check history before reloading.",
@@ -208,9 +210,8 @@
             listEmptyDetail: 'The list is empty; processing stopped.',
             listEmptyLog: 'List is empty; stopping',
             foundContinue: 'Found Continue and preview job; clicking',
-            missingContinue: 'Continue button not found; skipping this row',
+            missingContinue: 'Continue was not ready. Stopped.',
             quotaFull: 'Daily quota reached',
-            missingConfirm: 'Confirm button did not appear; skipping this row',
             foundConfirm: 'Found Confirm and submit; submitting',
             draftDone: 'Draft {index} submitted',
             draftUnconfirmed: 'Draft {index} submitted but list update was not confirmed',
@@ -219,9 +220,11 @@
             failedAllDoneDetail: 'All Failed jobs on the current page have been processed.',
             failedAllDoneLog: 'All Failed jobs on the current page have been processed',
             missingMenu: 'Row {index} has no menu button; skipping',
-            missingClone: 'Row {index} has no Clone option; skipping',
-            missingCloneContinue: 'Continue button not found after clone; skipping this job',
-            missingConfirmError: 'Submit confirmation dialog did not appear',
+            missingClone: 'Row {index} has no available Clone option. Stopped.',
+            missingCloneContinue: 'Continue was not ready after cloning. Stopped.',
+            missingConfirmError: 'The preview was not ready. Stopped without submitting.',
+            previewStillOpen: 'Submission confirmed, but the preview is still open. Stopped. Check History.',
+            failedListChanged: 'The failed job list changed. Retries stopped. Check History.',
             failedSubmitted: 'Failed job {index} submitted',
             failedStopped: 'Failed rerun stopped: {message}',
             runStarted: 'Run started',
@@ -237,6 +240,7 @@
             verifyingSubmission: "サーバーの確認を待機中…",
             submissionLocked: "手動確認が必要です",
             submissionNotReady: "送信ボタンが無効または表示されていません。送信していません。",
+            submissionNameChanged: "プレビュー名が選択した下書きと異なるため、送信せずに停止しました。",
             submissionUncertain: "送信結果を確認できません。処理を停止し、開始をロックしました。履歴と残り枠を手動で確認してから再読み込みしてください。確認せず再試行しないでください。",
             submissionServerError: "サーバーの送信エラー：{message}。処理を停止し、開始をロックしました。履歴と残り枠を確認してから再読み込みしてください。",
             draftListUnchanged: "サーバーは成功を報告しましたが、下書き一覧が更新されませんでした。開始をロックし、再送信せず停止しました。履歴を確認してから再読み込みしてください。",
@@ -298,9 +302,8 @@
             listEmptyDetail: 'リストが空のため停止しました。',
             listEmptyLog: 'リストが空です。停止します',
             foundContinue: 'Continue and preview job を検出、クリックします',
-            missingContinue: 'Continue ボタンが見つからないためスキップ',
+            missingContinue: 'Continue ボタンの準備ができないため停止しました。',
             quotaFull: '日次クォータに達しました',
-            missingConfirm: 'Confirm が表示されないためスキップ',
             foundConfirm: 'Confirm and submit を検出、送信します',
             draftDone: '下書き {index} を送信しました',
             draftUnconfirmed: '下書き {index} の送信後、リスト更新を確認できません',
@@ -309,9 +312,11 @@
             failedAllDoneDetail: '現在のページの Failed ジョブはすべて処理済みです。',
             failedAllDoneLog: '現在のページの Failed ジョブはすべて処理済みです',
             missingMenu: '{index} 行目にメニューボタンがないためスキップ',
-            missingClone: '{index} 行目に Clone がないためスキップ',
-            missingCloneContinue: 'Clone 後に Continue が見つからないためスキップ',
-            missingConfirmError: '送信確認ダイアログが表示されません',
+            missingClone: '{index} 行目で Clone が使えないため停止しました。',
+            missingCloneContinue: 'クローン後に Continue が使えないため停止しました。',
+            missingConfirmError: 'プレビューの準備ができないため、送信せずに停止しました。',
+            previewStillOpen: '送信は確認されましたが、プレビューが閉じないため停止しました。履歴を確認してください。',
+            failedListChanged: '失敗したジョブの一覧が変わったため再実行を停止しました。履歴を確認してください。',
             failedSubmitted: '失敗ジョブ {index} を送信しました',
             failedStopped: '失敗再実行を停止：{message}',
             runStarted: '実行開始',
@@ -327,6 +332,7 @@
             verifyingSubmission: "서버 확인 대기 중…",
             submissionLocked: "수동 확인 필요",
             submissionNotReady: "제출 버튼을 사용할 수 없습니다. 제출하지 않았습니다.",
+            submissionNameChanged: "미리보기 이름이 선택한 초안과 달라 제출하지 않고 중지했습니다.",
             submissionUncertain: "제출 결과를 확인하지 못했습니다. 중지하고 시작 버튼을 잠갔습니다. 기록과 잔여 할당량을 직접 확인한 뒤 새로고침하세요. 무작정 재시도하지 마세요.",
             submissionServerError: "서버 제출 오류: {message}. 중지하고 시작 버튼을 잠갔습니다. 기록과 할당량을 확인한 뒤 새로고침하세요.",
             draftListUnchanged: "서버는 성공을 보고했지만 초안 목록이 갱신되지 않았습니다. 재제출하지 않고 중지하고 시작 버튼을 잠갔습니다. 기록 확인 후 새로고침하세요.",
@@ -388,9 +394,8 @@
             listEmptyDetail: '목록이 비어 있어 처리를 중지했습니다.',
             listEmptyLog: '목록이 비어 있음, 중지',
             foundContinue: 'Continue and preview job 발견, 클릭합니다',
-            missingContinue: 'Continue 버튼 없음, 현재 행 건너뜀',
+            missingContinue: 'Continue 버튼이 준비되지 않아 중지했습니다.',
             quotaFull: '일일 할당량에 도달했습니다',
-            missingConfirm: 'Confirm 이 나타나지 않아 건너뜀',
             foundConfirm: 'Confirm and submit 발견, 제출합니다',
             draftDone: '초안 {index} 제출 완료',
             draftUnconfirmed: '초안 {index} 제출 후 목록 업데이트를 확인하지 못함',
@@ -399,9 +404,11 @@
             failedAllDoneDetail: '현재 페이지의 Failed 작업을 모두 처리했습니다.',
             failedAllDoneLog: '현재 페이지의 Failed 작업을 모두 처리했습니다',
             missingMenu: '{index}행에 메뉴 버튼 없음, 건너뜀',
-            missingClone: '{index}행에 Clone 옵션 없음, 건너뜀',
-            missingCloneContinue: 'Clone 후 Continue 버튼 없음, 건너뜀',
-            missingConfirmError: '제출 확인 창이 나타나지 않았습니다',
+            missingClone: '{index}행의 Clone 옵션을 사용할 수 없어 중지했습니다.',
+            missingCloneContinue: '복제 후 Continue 버튼이 준비되지 않아 중지했습니다.',
+            missingConfirmError: '미리보기가 준비되지 않아 제출하지 않고 중지했습니다.',
+            previewStillOpen: '제출이 확인되었지만 미리보기가 닫히지 않아 중지했습니다. 기록을 확인하세요.',
+            failedListChanged: '실패한 작업 목록이 변경되어 재실행을 중지했습니다. 기록을 확인하세요.',
             failedSubmitted: '실패 작업 {index} 제출 완료',
             failedStopped: '실패 재실행 중지: {message}',
             runStarted: '실행 시작',
@@ -417,6 +424,7 @@
             verifyingSubmission: "Esperando confirmación del servidor…",
             submissionLocked: "Revisión manual necesaria",
             submissionNotReady: "El botón de envío ya no está disponible. No se envió nada.",
+            submissionNameChanged: "El nombre de la vista previa no coincide con el borrador seleccionado. Se detuvo sin enviar.",
             submissionUncertain: "No se confirmó el envío. El lote se detuvo e Iniciar quedó bloqueado. Revisa el historial y la cuota antes de recargar; no reintentes sin comprobarlos.",
             submissionServerError: "Error de envío del servidor: {message}. El lote se detuvo e Iniciar quedó bloqueado. Revisa el historial y la cuota antes de recargar.",
             draftListUnchanged: "El servidor informó de éxito, pero la lista de borradores no se actualizó. Se detuvo el lote y se bloqueó Iniciar sin repetir el envío. Revisa el historial antes de recargar.",
@@ -478,9 +486,8 @@
             listEmptyDetail: 'La lista está vacía; se detuvo el proceso.',
             listEmptyLog: 'Lista vacía; deteniendo',
             foundContinue: 'Continue and preview job encontrado; haciendo clic',
-            missingContinue: 'No se encontró Continue; se omite la fila',
+            missingContinue: 'Continue no estaba disponible. Se detuvo el proceso.',
             quotaFull: 'Se alcanzó la cuota diaria',
-            missingConfirm: 'No apareció Confirm; se omite la fila',
             foundConfirm: 'Confirm and submit encontrado; enviando',
             draftDone: 'Borrador {index} enviado',
             draftUnconfirmed: 'Borrador {index} enviado, pero no se confirmó el cambio en la lista',
@@ -489,9 +496,11 @@
             failedAllDoneDetail: 'Todas las tareas Failed de la página actual fueron procesadas.',
             failedAllDoneLog: 'Todas las tareas Failed de la página actual fueron procesadas',
             missingMenu: 'La fila {index} no tiene botón de menú; se omite',
-            missingClone: 'La fila {index} no tiene opción Clone; se omite',
-            missingCloneContinue: 'No se encontró Continue tras clonar; se omite la tarea',
-            missingConfirmError: 'No apareció el diálogo de confirmación',
+            missingClone: 'Clone no está disponible en la fila {index}. Se detuvo el proceso.',
+            missingCloneContinue: 'Continue no estaba disponible tras clonar. Se detuvo el proceso.',
+            missingConfirmError: 'La vista previa no estaba lista. Se detuvo sin enviar.',
+            previewStillOpen: 'Envío confirmado. La vista previa sigue abierta y el proceso se ha detenido. Revisa el historial.',
+            failedListChanged: 'Cambió la lista de tareas fallidas. Se detuvieron los reintentos. Revisa el historial.',
             failedSubmitted: 'Tarea fallida {index} enviada',
             failedStopped: 'Reenvío de fallidos detenido: {message}',
             runStarted: 'Ejecución iniciada',
@@ -507,6 +516,7 @@
             verifyingSubmission: "En attente de confirmation du serveur…",
             submissionLocked: "Vérification manuelle requise",
             submissionNotReady: "Le bouton d’envoi n’est plus disponible. Aucun envoi effectué.",
+            submissionNameChanged: "Le nom de l’aperçu ne correspond pas au brouillon sélectionné. Arrêt sans envoi.",
             submissionUncertain: "L’envoi n’est pas confirmé. Le lot est arrêté et Démarrer est verrouillé. Vérifiez l’historique et le quota avant de recharger ; ne réessayez pas sans vérifier.",
             submissionServerError: "Erreur d’envoi du serveur : {message}. Le lot est arrêté et Démarrer est verrouillé. Vérifiez l’historique et le quota avant de recharger.",
             draftListUnchanged: "Le serveur a signalé un succès, mais la liste des brouillons n’a pas changé. Le lot est arrêté et Démarrer est verrouillé, sans nouvel envoi. Vérifiez l’historique avant de recharger.",
@@ -568,9 +578,8 @@
             listEmptyDetail: 'La liste est vide ; traitement arrêté.',
             listEmptyLog: 'Liste vide ; arrêt',
             foundContinue: 'Continue and preview job trouvé ; clic',
-            missingContinue: 'Bouton Continue introuvable ; ligne ignorée',
+            missingContinue: 'Le bouton Continue n’était pas prêt. Traitement arrêté.',
             quotaFull: 'Quota quotidien atteint',
-            missingConfirm: 'Confirm n’est pas apparu ; ligne ignorée',
             foundConfirm: 'Confirm and submit trouvé ; envoi',
             draftDone: 'Brouillon {index} envoyé',
             draftUnconfirmed: 'Brouillon {index} envoyé, mais la mise à jour de la liste n’a pas été confirmée',
@@ -579,9 +588,11 @@
             failedAllDoneDetail: 'Toutes les tâches Failed de la page actuelle ont été traitées.',
             failedAllDoneLog: 'Toutes les tâches Failed de la page actuelle ont été traitées',
             missingMenu: 'La ligne {index} n’a pas de bouton de menu ; ignorée',
-            missingClone: 'La ligne {index} n’a pas d’option Clone ; ignorée',
-            missingCloneContinue: 'Continue introuvable après clonage ; tâche ignorée',
-            missingConfirmError: 'La boîte de confirmation n’est pas apparue',
+            missingClone: 'L’option Clone est indisponible à la ligne {index}. Traitement arrêté.',
+            missingCloneContinue: 'Le bouton Continue n’était pas prêt après le clonage. Traitement arrêté.',
+            missingConfirmError: 'L’aperçu n’était pas prêt. Arrêt sans envoi.',
+            previewStillOpen: 'Envoi confirmé. L’aperçu reste ouvert et le traitement s’est arrêté. Vérifiez l’historique.',
+            failedListChanged: 'La liste des échecs a changé. Relances arrêtées. Vérifiez l’historique.',
             failedSubmitted: 'Tâche échouée {index} envoyée',
             failedStopped: 'Relance des échecs arrêtée : {message}',
             runStarted: 'Exécution démarrée',
@@ -682,7 +693,9 @@
         downloadLogDateReached: "stopped after the verified date boundary",
         scoreLogStart: "Local ZIP extraction requested; waiting for a folder choice. No website requests.",
         scoreLogScan: "Folder {folder}: scanned {folders} directories, found {zips} ZIPs ({bytes} bytes), ignored {ignored} other files.",
-        scoreLogParsed: "ZIP parsed {index}/{total}: {name}; {bytes} bytes, {models} models, {pairs} directed chain pairs; {ms} ms.",
+        scoreLogParsed: "ZIP parsed {index}/{total}: {name}; {bytes} bytes, {models} models, {pairs} directed chain pairs, {ms} ms total. File reads ({reads}) took {readMs} ms, inflate and CRC {inflateMs} ms, JSON decode and parse {jsonMs} ms, statistics {statsMs} ms. {visibility}.",
+        scoreHidden: "Page was in the background",
+        scoreVisible: "Page visible at all checks",
         scoreLogOutputs: "CSV write confirmed: {files} outputs, {existing} replacements; folder {folder}.",
         scoreLogSaved: "CSV committed {saved}/{total}: {name}; {bytes} bytes; {ms} ms.",
         submissionLogTarget: "Processing task {index}: {name}. A task click is not a launch confirmation.",
@@ -807,7 +820,9 @@
             downloadLogDateReached: "已越过确认的日期边界后提前结束",
             scoreLogStart: "请求本地 ZIP 提取，等待选择文件夹；不请求官网。",
             scoreLogScan: "目录 {folder}：已扫描 {folders} 个目录，找到 {zips} 个 ZIP（共 {bytes} 字节），忽略其他文件 {ignored} 个。",
-            scoreLogParsed: "ZIP 解析完成 {index}/{total}：{name}；{bytes} 字节、{models} 个模型、{pairs} 个有向链对；耗时 {ms} 毫秒。",
+            scoreLogParsed: "ZIP 解析完成 {index}/{total}：{name}；{bytes} 字节、{models} 个模型、{pairs} 个有向链对，耗时 {ms} 毫秒。文件读取 {reads} 次共 {readMs} 毫秒，解压和校验 {inflateMs} 毫秒，JSON 解码和解析 {jsonMs} 毫秒，统计 {statsMs} 毫秒。{visibility}。",
+            scoreHidden: "处理期间检测到页面在后台",
+            scoreVisible: "处理期间未检测到页面在后台",
             scoreLogOutputs: "已确认写入 CSV：共 {files} 个输出、覆盖已有文件 {existing} 个；目录 {folder}。",
             scoreLogSaved: "CSV 已提交 {saved}/{total}：{name}；{bytes} 字节；耗时 {ms} 毫秒。",
             submissionLogTarget: "正在处理第 {index} 个任务：{name}。点击任务不等于已确认提交。",
@@ -1168,8 +1183,7 @@
     }
 
     function getFastaContext() {
-        const { root } = getDownloadHistory(true);
-        const loading = downloadHistoryLoading(root, true);
+        const { root, loading } = getDownloadHistory(true, true);
         const previous = loading && fastaState.context ? JSON.parse(fastaState.context) : null;
         const account = normalizeAccountEmail(readAccountEmail());
         const search = root.querySelector('input[placeholder="Search History"], input[aria-label="Search History"]');
@@ -1185,8 +1199,7 @@
     async function fastaHistoryPage(before = null, deadline = null, timeoutMessage = null) {
         let signature = '', since = 0;
         return fastaWait(() => {
-            const history = getDownloadHistory(true);
-            if (downloadHistoryLoading(history.root, true)) { signature = ''; return false; }
+            if (getDownloadHistory(true, true).loading) { signature = ''; return false; }
             const page = readDownloadPage();
             if (before !== null && before === page.signature) return false;
             if (signature !== page.signature) { signature = page.signature; since = Date.now(); return false; }
@@ -1194,8 +1207,8 @@
         }, deadline === null ? 8000 : Math.max(1, deadline - Date.now()), timeoutMessage);
     }
 
-    async function readFastaHistory(deadline = null, onScanned = null) {
-        let page = await fastaHistoryPage(null, deadline);
+    async function readFastaHistory({ deadline = null, onScanned = null, initialPage = null } = {}) {
+        let page = initialPage || await fastaHistoryPage(null, deadline);
         const move = async (button, timeoutMessage = null) => { fastaCheck(); if (!downloadButtonEnabled(button)) throw new Error(t('downloadPageError')); button.click(); return fastaHistoryPage(page.signature, deadline, timeoutMessage); };
         if (downloadButtonEnabled(page.first)) page = await move(page.first);
         const rewind = new Set();
@@ -1204,7 +1217,7 @@
             rewind.add(page.signature); page = await move(page.previous);
         }
         const found = new Map(), visited = new Set();
-        const account = JSON.parse(fastaState.context).account;
+        const { account, selected } = JSON.parse(fastaState.context);
         const trackedNames = new Set(fastaAccountBatches(fastaState.manifest, account).flatMap(batch => batch.jobs.map(job => job.name)));
         let scanned = 0, total = null;
         while (true) {
@@ -1223,14 +1236,15 @@
                 t('fastaCheckingTotal', { page: visited.size, count: scanned, total, percent: Math.floor(scanned / total * 100) });
             renderFastaSection();
             addLog(t('fastaLogPage', { page: visited.size, count: page.jobs.length, scanned }), 'debug');
+            let openedMenu = false;
             for (let job of page.jobs) {
                 const cell = job.row.querySelector('.mat-column-status, .cdk-column-status');
                 const statusText = ((cell?.textContent || '') + ' ' + Array.from(cell?.querySelectorAll('[aria-label], [mattooltip]') || [], n => n.getAttribute('aria-label') || n.getAttribute('mattooltip')).join(' ')).toLowerCase();
-                const selected = JSON.parse(fastaState.context).selected;
                 const status = /check_circle|completed|succeeded/.test(statusText) ? 'completed' : /\berror\b|failed/.test(statusText) ? 'failed' :
                     (/progress_activity|in progress|pending/.test(statusText) || cell?.querySelector('mat-spinner, mat-progress-spinner')) ? 'in_progress' : /edit_document|saved draft/.test(statusText) ? 'draft' :
                     selected.length === 1 ? ({ 'saved draft': 'draft', 'completed': 'completed', 'failed': 'failed', 'in progress': 'in_progress' })[selected[0]] : 'unknown';
                 if (!job.id && trackedNames.has(job.name) && ['completed', 'failed', 'in_progress'].includes(status)) {
+                    openedMenu = true;
                     job = await resolveDownloadJob(job, fastaCheck);
                     if (!job.id) throw new Error(t('fastaIdentity'));
                 }
@@ -1238,6 +1252,7 @@
                 if (!found.has(job.name)) found.set(job.name, []);
                 found.get(job.name).push(entry);
             }
+            if (openedMenu) page = verifyDownloadPage(page);
             if (!downloadButtonEnabled(page.next)) break;
             page = await move(page.next);
         }
@@ -1429,7 +1444,7 @@
         finally { fastaState.busy = false; renderFastaSection(); checkSystemStatus(); }
     }
 
-    async function reconcileFastaHistory(found, account) {
+    function reconcileFastaHistory(found, account) {
         const now = new Date().toISOString();
         const result = { matched: 0, total: 0, unverified: 0 };
         for (const batch of fastaAccountBatches(fastaState.manifest, account)) {
@@ -1486,7 +1501,6 @@
                 if (attempt?.saveClickedAt) { attempt.result = 'confirmed'; attempt.verifiedAt = now; }
             }
         }
-        await persistFastaManifest();
         return result;
     }
 
@@ -1525,13 +1539,13 @@
                 if (accountBatch && accountBatch.status !== 'ready') throw new Error(t('fastaAccountImported'));
             }
             fastaCheck();
-            await selectHistoryScanPageSize(fastaState, getFastaContext, 'size', fastaCheck);
+            const initialPage = await selectHistoryScanPageSize(fastaState, getFastaContext, 'size', fastaCheck);
             addLog(t('fastaLogPageSize'));
-            const before = await readFastaHistory();
+            const before = await readFastaHistory({ initialPage });
             addLog(t('fastaLogScan', { names: before.size, rows: [...before.values()].reduce((sum, list) => sum + list.length, 0) }));
             if (checkOnly) {
                 fastaState.message = t('fastaUpdating'); renderFastaSection();
-                const result = await reconcileFastaHistory(before, account);
+                const result = reconcileFastaHistory(before, account);
                 fastaState.manifest.lastHistoryCheck = { at: new Date().toISOString(), account, filters: context.selected, ...result };
                 await persistFastaManifest();
                 fastaState.message = result.total ? t('fastaChecked', result) + (result.unverified ? ' ' + t('fastaCheckUnverified', result) : '') :
@@ -1604,7 +1618,10 @@
             do {
                 await sleep(300); fastaCheck();
                 // The website streams saved drafts into history; use the remaining import budget, not an inner 8-second cutoff.
-                await readFastaHistory(deadline, found => reconcileFastaHistory(found, account));
+                await readFastaHistory({ deadline, onScanned: async found => {
+                    reconcileFastaHistory(found, account);
+                    await persistFastaManifest();
+                } });
                 if (batch.status === 'imported' && !nativeError) break;
                 if (nativeError) throw new Error(nativeError);
             } while (Date.now() < deadline);
@@ -2364,8 +2381,7 @@
     function updateQuota() {
         const target = getUiElement('af3-quota');
         if (!target) return;
-        const preview = Array.from(document.querySelectorAll('gdm-af-preview-dialog'))
-            .find(node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
+        const preview = visiblePreviews()[0];
         const points = Array.from(document.querySelectorAll('gdm-af-request .points'))
             .filter(node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
         const quota = preview ? readQuota(preview) : points.length === 1 ? readQuota(points[0]) : null;
@@ -2564,15 +2580,60 @@
         checkStop();
     }
 
-    async function controlledSleep(ms) {
-        let elapsed = 0;
-        while (elapsed < ms) {
-            await waitIfPaused();
-            const step = Math.min(250, ms - elapsed);
-            await sleep(step);
-            elapsed += step;
+    // A control must survive two polls. Pause time does not consume the UI budget.
+    async function waitForSubmissionUi(read, timeout = PREVIEW_TIMEOUT) {
+        let previous = null, deadline = Date.now() + timeout;
+        while (true) {
+            if (isPaused) {
+                const pausedAt = Date.now();
+                await waitIfPaused();
+                deadline += Date.now() - pausedAt;
+                previous = null;
+            }
+            checkStop();
+            const current = read();
+            if (current && current === previous) return current;
+            if (Date.now() >= deadline) return null;
+            previous = current;
+            await sleep(60);
         }
-        checkStop();
+    }
+
+    function submissionButton(text, root = document) {
+        const buttons = Array.from(root.querySelectorAll('button, [role="button"]')).filter(node =>
+            node.textContent?.includes(text) && downloadButtonEnabled(node) && !node.closest('[aria-busy="true"]'));
+        return buttons.length === 1 ? buttons[0] : null;
+    }
+
+    function visiblePreviews() {
+        return Array.from(document.querySelectorAll('gdm-af-preview-dialog')).filter(downloadVisible);
+    }
+
+    function previewConfirm(draftName) {
+        const previews = visiblePreviews();
+        if (previews.length !== 1) return null;
+        const preview = previews[0];
+        if (readQuota(preview) === 0) throw new Error(t('quotaFull'));
+        if (draftName !== null) {
+            // The name field can arrive after an already enabled Confirm button.
+            const names = Array.from(preview.querySelectorAll('.name input, input[aria-label="Job name" i]')).filter(downloadVisible);
+            if (names.length !== 1 || !names[0].value.trim()) return null;
+            if (names[0].value.replace(/\s+/g, ' ').trim() !== draftName) throw new Error(t('submissionNameChanged'));
+        }
+        return submissionButton('Confirm and submit', preview);
+    }
+
+    async function openSubmissionPreview(draftName = null) {
+        const cloned = draftName === null;
+        const next = await waitForSubmissionUi(() => submissionButton('Continue and preview job'), cloned ? 10500 : PREVIEW_TIMEOUT);
+        if (!next) throw new Error(t(cloned ? 'missingCloneContinue' : 'missingContinue'));
+        if (visiblePreviews().length) throw new Error(t('submissionNotReady'));
+        addLog(t('foundContinue'), 'debug');
+        simulateClick(next, 'rgba(0,255,0,0.3)');
+        const confirm = await waitForSubmissionUi(() => previewConfirm(draftName));
+        if (!confirm) throw new Error(t(document.body.innerText.includes('Daily quota') ? 'quotaFull' : 'missingConfirmError'));
+        addLog(t('foundConfirm'), 'debug');
+        return confirm;
     }
 
     function getModeLabel() {
@@ -2615,13 +2676,14 @@
 
     // Watch only official snackbar containers, never our own status or logs.
     // A closed dialog or a refreshed row cannot confirm a server-side launch.
-    async function submitAndConfirm(confirmButton, trackedName = null) {
+    async function submitAndConfirm(trackedName = null) {
+        const confirmButton = await openSubmissionPreview(trackedName);
         await waitIfPaused();
         if (trackedName) await prepareFastaSubmission(trackedName);
-        if (!confirmButton?.isConnected || confirmButton.disabled ||
-            confirmButton.getAttribute('aria-disabled') === 'true' || confirmButton.offsetParent === null) {
-            throw new Error(t('submissionNotReady'));
-        }
+        // Local persistence or a pause can outlive the original preview.
+        await waitIfPaused();
+        if (!confirmButton || confirmButton !== previewConfirm(trackedName)) throw new Error(t('submissionNotReady'));
+        if (trackedName && getSelectedHistoryStatuses().join() !== 'saved draft') throw new Error(t('historyFiltersChanged'));
         const normalize = value => String(value || '').replace(/\s+/g, ' ').trim();
         const notices = () => Array.from(document.querySelectorAll('mat-snack-bar-container, .mat-mdc-snack-bar-container'));
         const readNotice = node => {
@@ -2674,7 +2736,7 @@
 
     function getDraftIdentity(row) {
         const nameCell = row.querySelector('.mat-column-name, .cdk-column-name');
-        return (nameCell || row).textContent.replace(/\s+/g, ' ').trim();
+        return downloadText(nameCell || row);
     }
 
     async function waitForDraftRemoval(identity) {
@@ -2682,8 +2744,8 @@
         // Check by name, not DOM-node identity: rerendering can replace an
         // unchanged row. Keep success counted if this secondary check fails.
         // A loading table may be empty before its remaining drafts refill the page.
-        const history = document.querySelector('gdm-af-history') || document;
-        while (downloadHistoryLoading(history) || getRows().some(row => getDraftIdentity(row) === identity)) {
+        while (visiblePreviews().length || downloadHistoryLoading(document.querySelector('gdm-af-history') || document) ||
+            getRows().some(row => getDraftIdentity(row) === identity)) {
             if (Date.now() >= deadline) {
                 submissionBlockReason = t('draftListUnchanged');
                 throw new Error(submissionBlockReason);
@@ -2707,16 +2769,9 @@
 
     // 获取列表行 (兼容 Draft 和 Failed 页面)
     function getRows() {
-        const checkboxes = Array.from(document.querySelectorAll('input[type="checkbox"]'));
-        const listItems = checkboxes.map(cb => {
-            let parent = cb.parentElement;
-            while(parent && parent.tagName !== 'TR' && !parent.getAttribute('role')?.includes('row') && parent.className.indexOf('row') === -1) {
-                parent = parent.parentElement;
-                if (!parent || parent === document.body) return null;
-            }
-            return parent;
-        }).filter(row => row !== null);
-        return [...new Set(listItems)].filter(r => !r.textContent.includes('Name'));
+        const checkboxes = Array.from(historyStatusRoot()?.querySelectorAll('input[type="checkbox"]') || []);
+        const rows = new Set(checkboxes.map(cb => cb.closest('tr, [role="row"], .mat-mdc-row, .mat-row, .row')));
+        return [...rows].filter(row => downloadVisible(row) && !row.closest('thead') && !row.querySelector('th, [role="columnheader"]'));
     }
 
     // 强力点击
@@ -2743,68 +2798,34 @@
 
     // --- 失败重跑特有逻辑 ---
 
-    // 1. 点击某行的“三点”菜单
-    async function clickMenuOnRow(row) {
-        // 策略：找行内的 button，通常最后一个是菜单
-        const buttons = Array.from(row.querySelectorAll('button'));
-        if (buttons.length === 0) return false;
+    function failedRowIdentity(row) {
+        const modified = downloadText(row.querySelector('.mat-column-date, .cdk-column-date'));
+        return JSON.stringify([readDownloadIdentity(row), getDraftIdentity(row), modified]);
+    }
 
-        const menuBtn = buttons[buttons.length - 1];
-
+    async function openFailedClone(row, index, identity) {
+        const menus = row.querySelectorAll('button[aria-haspopup="menu"], button.mat-mdc-menu-trigger');
+        const candidates = menus.length ? menus : row.querySelectorAll('button');
+        const trigger = candidates.length === 1 ? candidates[0] : null;
+        if (!downloadButtonEnabled(trigger)) return false;
+        // Exclude pre-existing toolbar actions and only use the newly opened menu.
+        const options = () => Array.from(document.querySelectorAll('[role="menuitem"], button, li')).filter(node =>
+            node.textContent.includes('Clone and reuse') && downloadButtonEnabled(node) &&
+            !node.querySelector('button, [role="menuitem"]') && downloadText(node) === 'Clone and reuse');
+        const existing = new Set(options());
         addLog(t('clickRowMenu'), 'debug');
-        simulateClick(menuBtn, 'rgba(0, 0, 255, 0.3)');
-        return true;
-    }
-
-    // 2. 【核心修复】全屏搜索 "Clone and reuse" 文字并点击
-    async function clickCloneOption() {
+        simulateClick(trigger, 'rgba(0, 0, 255, 0.3)');
         addLog(t('lookingClone'), 'debug');
-
-        // 轮询机制：菜单弹出可能有动画，我们给它 2秒 时间反复找
-        for(let i = 0; i < 10; i++) {
-            await controlledSleep(200); // 每次等 200ms
-
-            // 搜索策略：不局限于 li/div，直接找包含文字的“最小节点”
-            // 很多框架把文字放在 span 里，span 放在 div 里，div 放在 li 里
-            // 我们找到文字节点，然后往上找最近的可点击元素
-
-            // 获取所有包含 "Clone and reuse" 的元素
-            // 这里使用 TreeWalker 或者简单的 querySelectorAll 遍历效率稍低但稳
-            // 简单点：找 body 下所有包含该文本的元素
-
-            const allElements = document.body.querySelectorAll('*');
-            let target = null;
-
-            for (let el of allElements) {
-                // 必须是肉眼可见的
-                if (el.offsetParent === null) continue;
-
-                // 只有当它是“叶子节点”（没有子标签）且包含文字时，才是我们要找的最底层元素
-                if (el.children.length === 0 && el.textContent && el.textContent.includes("Clone and reuse")) {
-                    target = el;
-                    break;
-                }
-            }
-
-            if (target) {
-                // 找到了文字节点（比如 span）。
-                // 尝试点击它，或者它的父级菜单项。
-                // 为了保险，我们优先找它的 li 或 role="menuitem" 父级
-                const clickable = target.closest('li') || target.closest('[role="menuitem"]') || target.closest('button') || target;
-
-                addLog(t('foundClone'), 'debug');
-                simulateClick(clickable, 'rgba(0, 255, 0, 0.5)'); // 绿色高亮
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    // 3. 返回 Failed 列表页
-    async function backToFailedTab() {
-        addLog(t('backFailedTab'), 'debug');
-        await ensureHistoryStatuses('failed', checkStop);
+        const clone = await waitForSubmissionUi(() => {
+            if (!row.isConnected || !row.contains(trigger) || failedRowIdentity(row) !== identity) throw new Error(t('failedListChanged'));
+            if (getSelectedHistoryStatuses().join() !== 'failed') throw new Error(t('historyFiltersChanged'));
+            const menuId = trigger.getAttribute('aria-controls');
+            const items = options().filter(node => !existing.has(node) && (!menuId || document.getElementById(menuId)?.contains(node)));
+            return items.length === 1 ? items[0] : null;
+        }, 3000);
+        if (!clone) throw new Error(t('missingClone', { index }));
+        addLog(t('foundClone'), 'debug');
+        simulateClick(clone, 'rgba(0, 255, 0, 0.5)');
         return true;
     }
 
@@ -2817,6 +2838,7 @@
 
     function downloadText(node) {
         if (!node) return '';
+        if (!node.childElementCount) return node.textContent.replace(/\s+/g, ' ').trim();
         const copy = node.cloneNode(true);
         copy.querySelectorAll('mat-icon, svg, input').forEach(child => child.remove());
         return copy.textContent.replace(/\s+/g, ' ').trim();
@@ -2902,7 +2924,7 @@
                     const [first, last, total] = range ? range.slice(1).map(value => Number(value.replace(/,/g, ''))) : [];
                     const ready = range ? (first - 1) % 100 === 0 && last === Math.min(first + 99, total) && page.jobs.length === last - first + 1 : /^0\s+of\s+0$/i.test(page.range) && !page.jobs.length;
                     if (ready) {
-                        if (stable === page.signature && Date.now() - since >= 200) return;
+                        if (stable === page.signature && Date.now() - since >= 200) return page;
                         if (stable !== page.signature) { stable = page.signature; since = Date.now(); }
                     } else stable = '';
                 } else stable = '';
@@ -2926,11 +2948,11 @@
             // Material renders blank name/date cells during pagination without a spinner.
             Array.from(root.querySelectorAll('tr.mat-mdc-row, tr[mat-row]')).some(row => {
                 const name = row.querySelector('.mat-column-name, .cdk-column-name'), date = row.querySelector('.mat-column-date, .cdk-column-date');
-                return downloadVisible(row) && name && date && !downloadText(name) && !downloadText(date);
+                return name && date && !downloadText(name) && !downloadText(date) && downloadVisible(row);
             });
     }
 
-    function getDownloadHistory(allowLoading = false) {
+    function getDownloadHistory(allowLoading = false, ignoreJobStatus = false) {
         const histories = Array.from(document.querySelectorAll('table')).filter(downloadVisible).map(table => {
             const headers = Array.from(table.querySelectorAll('thead th, tr th, [role="columnheader"]'));
             const labels = headers.map(downloadText);
@@ -2940,14 +2962,15 @@
             const empty = Array.from(document.querySelectorAll('gdm-af-history')).filter(downloadVisible).filter(root =>
                 Array.from(root.querySelectorAll('.no-results, .loading')).some(node => downloadVisible(node) &&
                     /^No jobs found with (?:this search term|filters specified)$/.test(downloadText(node))));
-            if (empty.length === 1) return { table: null, root: empty[0], nameIndex: -1, dateIndex: -1 };
+            if (empty.length === 1) return { table: null, root: empty[0], nameIndex: -1, dateIndex: -1,
+                loading: allowLoading && downloadHistoryLoading(empty[0], ignoreJobStatus) };
             if (allowLoading) {
-                const loading = Array.from(document.querySelectorAll('gdm-af-history')).filter(downloadVisible).filter(downloadHistoryLoading);
+                const loading = Array.from(document.querySelectorAll('gdm-af-history')).filter(downloadVisible).filter(root => downloadHistoryLoading(root, ignoreJobStatus));
                 if (loading.length === 1) return { table: null, root: loading[0], loading: true, nameIndex: -1, dateIndex: -1 };
             }
         }
         if (histories.length !== 1) throw new Error(t('downloadNoHistory'));
-        return { ...histories[0], loading: allowLoading && downloadHistoryLoading(histories[0].root) };
+        return { ...histories[0], loading: allowLoading && downloadHistoryLoading(histories[0].root, ignoreJobStatus) };
     }
 
     function historyStatusRoot() {
@@ -3043,13 +3066,16 @@
         if (downloadState.context !== getDownloadContext()) throw new Error(t('downloadContextChanged'));
     }
 
-    async function downloadDelay(ms, checkActive = checkDownloadActive) {
-        const until = Date.now() + ms;
-        do {
-            checkActive();
-            await sleep(Math.min(60, Math.max(0, until - Date.now())));
-        } while (Date.now() < until);
-        checkActive();
+    // Menu links often appear on the next DOM update. Retain a timer for
+    // CSS-only transitions, interruptions and changes outside the panel.
+    function waitForMenuUpdate(panel) {
+        if (!panel) return sleep(30);
+        return new Promise(resolve => {
+            const finish = () => { clearTimeout(timer); observer.disconnect(); resolve(); };
+            const observer = new MutationObserver(finish);
+            const timer = setTimeout(finish, 30);
+            observer.observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+        });
     }
 
     function readDownloadIdentity(root) {
@@ -3071,19 +3097,23 @@
         return ids.values().next().value;
     }
 
+    const HISTORY_ROW_SELECTOR = 'tbody tr, tr.mat-mdc-row, tr[mat-row]';
+
+    function readDownloadRow(row, { nameIndex, dateIndex }) {
+        const cells = Array.from(row.querySelectorAll('td'));
+        const name = downloadText(cells[nameIndex]);
+        const modified = downloadText(cells[dateIndex]);
+        const match = /^(\d{4}-\d{2}-\d{2})(?:\s+(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?$/.exec(modified);
+        const day = match && validDownloadDay(match[1]) ? match[1] : null;
+        const id = readDownloadIdentity(row);
+        if (!name) throw new Error(t('downloadNoHistory'));
+        return { key: id ? `id:${id}` : `row:${JSON.stringify([name, modified])}`, id: Boolean(id), name, modified, day, row };
+    }
+
     function readDownloadPage() {
-        const { table, root, nameIndex, dateIndex } = getDownloadHistory();
-        const rows = Array.from(table?.querySelectorAll('tbody tr, tr.mat-mdc-row, tr[mat-row]') || []).filter(downloadVisible);
-        const jobs = rows.map(row => {
-            const cells = Array.from(row.querySelectorAll('td'));
-            const name = downloadText(cells[nameIndex]);
-            const modified = downloadText(cells[dateIndex]);
-            const match = /^(\d{4}-\d{2}-\d{2})(?:\s+(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?$/.exec(modified);
-            const day = match && validDownloadDay(match[1]) ? match[1] : null;
-            const id = readDownloadIdentity(row);
-            if (!name) throw new Error(t('downloadNoHistory'));
-            return { key: id ? `id:${id}` : `row:${JSON.stringify([name, modified])}`, id: Boolean(id), name, modified, day, row };
-        });
+        const history = getDownloadHistory(), { table, root } = history;
+        const rows = Array.from(table?.querySelectorAll(HISTORY_ROW_SELECTOR) || []).filter(downloadVisible);
+        const jobs = rows.map(row => readDownloadRow(row, history));
         const paginators = Array.from(root.querySelectorAll('mat-paginator')).filter(downloadVisible);
         if (paginators.length > 1) throw new Error(t('downloadPageError'));
         const paginator = paginators[0] || null;
@@ -3093,7 +3123,7 @@
         const next = control('mat-mdc-paginator-navigation-next', 'Next page');
         if (paginator && (!previous || !next)) throw new Error(t('downloadPageError'));
         const range = paginator?.querySelector('.mat-mdc-paginator-range-label')?.textContent?.trim() || '';
-        return { jobs, first, previous, next, range, signature: JSON.stringify([range, jobs.map(job => [job.key, job.modified])]) };
+        return { jobs, first, previous, next, range, signature: JSON.stringify([range, jobs.map(job => [job.key, job.name, job.modified])]) };
     }
 
     async function readDownloadMenuIdentity(row, checkActive = checkDownloadActive) {
@@ -3133,7 +3163,7 @@
                     const jobId = readDownloadIdentity(panel);
                     if (jobId) return jobId;
                 }
-                await downloadDelay(30, checkActive);
+                await waitForMenuUpdate(panel);
             }
             throw new Error(t('downloadMenuIdentity'));
         } finally {
@@ -3157,16 +3187,19 @@
         }
     }
 
-    async function resolveDownloadJob(job, checkActive = checkDownloadActive) {
-        checkActive();
-        if (!job?.row) throw new Error(t('downloadMissing'));
+    // Read only the live row for routine checks. A replaced row requires a fresh
+    // page search and, for menu-only identities, an unambiguous ID match.
+    function liveDownloadRow(row) {
+        if (!downloadVisible(row) || !row.matches(HISTORY_ROW_SELECTOR)) return null;
+        const history = getDownloadHistory();
+        return row.closest('table') === history.table ? readDownloadRow(row, history) : null;
+    }
+
+    async function findReplacedDownloadJob(job, checkActive) {
         const page = readDownloadPage(), jobs = page.jobs;
-        let fresh = jobs.find(item => item.row === job.row);
-        if (!fresh) {
-            const matches = jobs.filter(item => item.key === job.key);
-            if (matches.length === 1) fresh = matches[0];
-        }
-        if (!fresh && job.id) {
+        const direct = jobs.filter(item => item.key === job.key);
+        if (direct.length === 1) return direct[0];
+        if (job.id) {
             // Metadata only narrows candidates; a fresh menu ID must prove the match after rerender.
             const matches = [];
             for (const candidate of jobs.filter(item => item.name === job.name && item.modified === job.modified)) {
@@ -3174,18 +3207,27 @@
                 const resolved = await resolveDownloadJob(candidate, checkActive);
                 if (resolved.key === job.key) matches.push(resolved);
             }
-            const current = readDownloadPage();
-            if (matches.length !== 1 || current.signature !== page.signature ||
-                current.jobs.some((item, index) => item.row !== jobs[index]?.row)) throw new Error(t('downloadMissing'));
+            verifyDownloadPage(page);
+            if (matches.length !== 1) throw new Error(t('downloadMissing'));
             return matches[0];
         }
-        if (!fresh || fresh.name !== job.name || fresh.modified !== job.modified) throw new Error(t('downloadMissing'));
-        const row = fresh.row;
-        const id = readDownloadIdentity(row) || await readDownloadMenuIdentity(row, checkActive);
+        throw new Error(t('downloadMissing'));
+    }
+
+    async function resolveDownloadJob(job, checkActive = checkDownloadActive) {
         checkActive();
-        fresh = readDownloadPage().jobs.find(item => item.row === row);
-        if (!fresh || fresh.name !== job.name || fresh.modified !== job.modified || (fresh.id && fresh.key !== `id:${id}`)) throw new Error(t('downloadMissing'));
-        return id ? { ...fresh, key: `id:${id}`, id: true } : fresh;
+        const fresh = liveDownloadRow(job.row) || await findReplacedDownloadJob(job, checkActive);
+        if (fresh.name !== job.name || fresh.modified !== job.modified) throw new Error(t('downloadMissing'));
+        if (fresh.id) {
+            if (job.id && job.key !== fresh.key) throw new Error(t('downloadMissing'));
+            return fresh;
+        }
+        const id = await readDownloadMenuIdentity(fresh.row, checkActive);
+        checkActive();
+        const current = liveDownloadRow(fresh.row);
+        if (!current || current.name !== job.name || current.modified !== job.modified ||
+            (current.id && current.key !== `id:${id}`) || (job.id && job.key !== `id:${id}`)) throw new Error(t('downloadMissing'));
+        return id ? { ...current, key: `id:${id}`, id: true } : current;
     }
 
     async function resolveDownloadPage(page, candidates = page.jobs) {
@@ -3195,9 +3237,13 @@
             if (keys.has(resolved.key)) throw new Error(t(resolved.id ? 'downloadPageError' : 'downloadAmbiguous'));
             keys.add(resolved.key); jobs.push(resolved);
         }
+        return { ...verifyDownloadPage(page), jobs };
+    }
+
+    function verifyDownloadPage(page) {
         const fresh = readDownloadPage();
         if (fresh.signature !== page.signature || fresh.jobs.some((job, index) => job.row !== page.jobs[index]?.row)) throw new Error(t('downloadPageError'));
-        return { ...page, jobs };
+        return fresh;
     }
 
     function downloadButtonEnabled(button) {
@@ -3208,14 +3254,14 @@
         const deadline = Date.now() + 8000;
         let stable = '', stableSince = 0;
         while (Date.now() < deadline) {
-            await downloadDelay(70);
-            const { root } = getDownloadHistory(true);
-            if (downloadHistoryLoading(root)) { stable = ''; continue; }
+            checkDownloadActive();
+            if (getDownloadHistory(true).loading) { stable = ''; await sleep(50); continue; }
             const page = readDownloadPage();
             if (before === null || page.signature !== before) {
                 if (stable === page.signature && Date.now() - stableSince >= 200) return page;
                 if (stable !== page.signature) { stable = page.signature; stableSince = Date.now(); }
             } else { stable = ''; }
+            await sleep(50);
         }
         throw new Error(t('downloadPageError'));
     }
@@ -3227,8 +3273,9 @@
         return waitDownloadPage(before);
     }
 
-    async function firstDownloadPage() {
-        let page = await waitDownloadPage();
+    async function firstDownloadPage(page = null) {
+        checkDownloadActive();
+        page ||= await waitDownloadPage();
         if (downloadButtonEnabled(page.first)) return moveDownloadPage(page.first, page.signature);
         const visited = new Set();
         while (downloadButtonEnabled(page.previous)) {
@@ -3299,14 +3346,27 @@
             (button && button.querySelector('mat-icon')?.textContent.trim() === 'close')) nativeSelectionChanged();
     }, true);
 
+    async function waitNativeSelectionCount(before, expected) {
+        // Yield for input events, then wait only while the toolbar is catching up.
+        // Never click again if the website took too long or another selection appeared.
+        const deadline = Date.now() + 1000;
+        do {
+            await sleep(20);
+            checkDownloadActive();
+            const { count } = getNativeDownloadToolbar();
+            if (count === expected) return;
+            if (count !== before) break;
+        } while (Date.now() < deadline);
+        throw new Error(t('downloadNativeMismatch'));
+    }
+
     async function applyNativeDownloadSelection(records) {
         const targets = new Map(records.map(job => [job.key, job]));
         const initial = getNativeDownloadToolbar();
         if (initial.count) {
             if (!downloadButtonEnabled(initial.clear)) throw new Error(t('downloadNativeMissing'));
             mutateNativeSelection(() => initial.clear.click());
-            await downloadDelay(70);
-            if (getNativeDownloadToolbar().count !== 0) throw new Error(t('downloadNativeMismatch'));
+            await waitNativeSelectionCount(initial.count, 0);
         }
         let page = await firstDownloadPage();
         const visited = new Set();
@@ -3325,7 +3385,7 @@
                 const checkbox = nativeDownloadCheckbox(fresh);
                 if (checkbox.checked) throw new Error(t('downloadNativeMismatch'));
                 mutateNativeSelection(() => checkbox.click());
-                await downloadDelay(70);
+                await waitNativeSelectionCount(selected, selected + 1);
                 const checked = await resolveDownloadJob(fresh);
                 if (!sameDownloadJob(checked, target) || !nativeDownloadCheckbox(checked).checked) throw new Error(t('downloadMissing'));
                 selected++;
@@ -3336,7 +3396,7 @@
             if (!downloadButtonEnabled(page.next)) throw new Error(t('downloadMissing'));
             page = await moveDownloadPage(page.next, page.signature);
         }
-        await firstDownloadPage();
+        // The mandatory verification pass starts by returning to page one.
         if (getNativeDownloadToolbar().count !== records.length) throw new Error(t('downloadNativeMismatch'));
     }
 
@@ -3355,8 +3415,8 @@
             if (getNativeDownloadToolbar().count !== expected) throw new Error(t('downloadNativeMismatch'));
             if (visited.has(page.signature) || visited.size >= 1000) throw new Error(t('downloadPageError'));
             visited.add(page.signature);
-            for (const cached of page.jobs) {
-                const job = await resolveDownloadJob(cached);
+            // resolveDownloadPage just re-read the identities and verified each row.
+            for (const job of page.jobs) {
                 if (identities.has(job.key)) throw new Error(t(job.id ? 'downloadPageError' : 'downloadAmbiguous'));
                 identities.add(job.key);
                 if (nativeDownloadCheckbox(job).checked) {
@@ -3368,7 +3428,7 @@
             if ((canStopEarly && records.length === expected) || !downloadButtonEnabled(page.next)) break;
             page = await moveDownloadPage(page.next, page.signature);
         }
-        await firstDownloadPage();
+        await firstDownloadPage(page);
         if (records.length !== expected || getNativeDownloadToolbar().count !== expected) throw new Error(t('downloadNativeMismatch'));
         return records;
     }
@@ -3607,7 +3667,7 @@
             await prepareDownloadHistory(normalizeAccountEmail(readAccountEmail()));
             downloadState.context = getDownloadContext();
             addLog(t('downloadLogStart', { start, end, filters: JSON.parse(downloadState.context).selected.join(', ') }));
-            await selectHistoryScanPageSize(downloadState, getDownloadContext, 'pageSize', checkDownloadActive);
+            const initialPage = await selectHistoryScanPageSize(downloadState, getDownloadContext, 'pageSize', checkDownloadActive);
             downloadState.scanContext = downloadState.context;
             const history = getDownloadHistory();
             const { sort, search } = JSON.parse(downloadState.context);
@@ -3617,7 +3677,7 @@
                 (!sort.length && !search && history.table?.hasAttribute('mat-table')));
             let previousDay = null;
             const visited = new Set(), identities = new Map(), matches = [];
-            let page = await firstDownloadPage();
+            let page = await firstDownloadPage(initialPage);
             while (true) {
                 checkDownloadActive();
                 if (visited.has(page.signature) || visited.size >= 1000) throw new Error(t('downloadPageError'));
@@ -3643,7 +3703,7 @@
                 page = await moveDownloadPage(page.next, page.signature);
             }
             const ending = t(downloadButtonEnabled(page.next) ? 'downloadLogDateReached' : 'downloadLogEndReached');
-            await firstDownloadPage();
+            await firstDownloadPage(page);
             checkDownloadActive();
             downloadState.jobs = matches;
             downloadState.selected = new Set(matches.map(job => job.key));
@@ -3764,6 +3824,7 @@
     }
 
     // --- Local score extraction: milk-compatible metrics; no website requests. ---
+    const SCORE_READ_WINDOW = 32 * 1024 * 1024;
     const SCORE_JSON_LIMIT = 128 * 1024 * 1024;
     const SCORE_CSV_LIMIT = 128 * 1024 * 1024;
     const SCORE_ROW_LIMIT = 100000;
@@ -3785,13 +3846,18 @@
         if (downloadState.stop) throw makeStoppedError();
     }
 
-    // Keep Stop responsive without paying a timer delay for every small block of work.
-    let scoreNextYield = 0;
+    // Cached reads can keep resolving in microtasks. Periodically let ordinary page
+    // timers run too, but avoid relying on throttled timers in a hidden tab.
+    let scoreNextYield = 0, scoreNextTimer = 0;
     async function scoreCheckpoint() {
         scoreCheck();
-        if (performance.now() < scoreNextYield) return;
-        if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
-        else await sleep(0);
+        const now = performance.now();
+        if (now < scoreNextYield) return;
+        if (globalThis.scheduler?.yield && (document.hidden || now < scoreNextTimer)) await globalThis.scheduler.yield();
+        else {
+            await sleep(0);
+            scoreNextTimer = performance.now() + 40;
+        }
         scoreNextYield = performance.now() + 12;
         scoreCheck();
     }
@@ -3835,12 +3901,32 @@
         return (crc ^ 0xffffffff) >>> 0;
     }
 
-    async function scoreZipEntries(file) {
+    // Read the directory exactly, then keep one forward window for nearby headers and data.
+    function scoreZipReader(file, timing) {
+        let base = 0, buffer = new Uint8Array(0);
+        return async (start, length, ahead = 0) => {
+            scoreCheck();
+            if (start < 0 || length < 0 || start + length > file.size) throw scoreFail('scoreInvalidZip', file.name);
+            if (start < base || start + length > base + buffer.length) {
+                const end = Math.min(file.size, start + Math.max(length, ahead));
+                const started = performance.now();
+                buffer = new Uint8Array(await file.slice(start, end).arrayBuffer());
+                timing.readMs += performance.now() - started;
+                timing.reads++;
+                scoreCheck();
+                if (buffer.length !== end - start) throw scoreFail('scoreInvalidZip', file.name);
+                base = start;
+            }
+            return buffer.subarray(start - base, start - base + length);
+        };
+    }
+
+    async function scoreZipEntries(file, read) {
         scoreCheck();
         if (file.size < 22 || file.size >= 0xffffffff) throw scoreFail('scoreInvalidZip', file.name);
         const tailStart = Math.max(0, file.size - 65557);
-        const tail = new Uint8Array(await file.slice(tailStart).arrayBuffer());
-        const endView = new DataView(tail.buffer);
+        const tail = await read(tailStart, file.size - tailStart);
+        const endView = new DataView(tail.buffer, tail.byteOffset, tail.length);
         let end = -1;
         for (let i = tail.length - 22; i >= 0; i--) {
             if (endView.getUint32(i, true) === 0x06054b50 && i + 22 + endView.getUint16(i + 20, true) === tail.length) { end = i; break; }
@@ -3850,9 +3936,9 @@
         if (endView.getUint16(end + 4, true) || endView.getUint16(end + 6, true) ||
             count !== endView.getUint16(end + 8, true) || count === 0xffff || size > 32 * 1024 * 1024 ||
             offset + size !== tailStart + end) throw scoreFail('scoreUnsupportedZip', file.name);
-        const bytes = new Uint8Array(await file.slice(offset, offset + size).arrayBuffer());
-        const view = new DataView(bytes.buffer), decoder = new TextDecoder('utf-8', { fatal: true });
-        const entries = [], names = new Set(), regions = [];
+        const bytes = await read(offset, size);
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length), decoder = new TextDecoder('utf-8', { fatal: true });
+        const entries = [], names = new Set();
         let cursor = 0, inflated = 0;
         for (let index = 0; index < count; index++) {
             scoreCheck();
@@ -3875,49 +3961,68 @@
                 if (length > SCORE_JSON_LIMIT || compressed > SCORE_JSON_LIMIT || (inflated += length) > 2 * 1024 ** 3) throw scoreFail('scoreLimit', file.name);
                 const job = path.length > 1 ? path[0] : match[1].replace(/^fold_/, '');
                 entries.push({ name, job, kind: match[2].split(/_\d+$/)[0], model: Number(match[2].split('_').at(-1)),
-                    flags, method, crc, compressed, length, start, nameBytes: bytes.slice(cursor + 46, cursor + 46 + nameLength), directoryOffset: offset });
-                regions.push([start, start + 30 + compressed]);
+                    flags, method, crc, compressed, length, start, nameBytes: bytes.slice(cursor + 46, cursor + 46 + nameLength) });
             }
             cursor = next;
         }
         if (cursor !== size) throw scoreFail('scoreInvalidZip', file.name);
-        regions.sort((a, b) => a[0] - b[0]);
-        if (regions.some((region, index) => index && region[0] < regions[index - 1][1])) throw scoreFail('scoreInvalidZip', file.name);
-        return entries.sort((a, b) => scoreCompare(a.name, b.name));
+        entries.sort((a, b) => a.start - b.start);
+        for (const [index, entry] of entries.entries()) {
+            entry.limit = entries[index + 1]?.start ?? offset;
+            if (entry.start + 30 + entry.nameBytes.length + entry.compressed > entry.limit) throw scoreFail('scoreInvalidZip', file.name);
+        }
+        return entries;
     }
 
-    function scoreEntryStream(payload, entry) {
-        if (entry.method === 0) return payload.stream();
-        // ZIP and gzip share raw DEFLATE. A gzip wrapper lets the native decoder
-        // verify the ZIP directory's CRC32 and size as it inflates the entry.
-        const trailer = new DataView(new ArrayBuffer(8));
-        trailer.setUint32(0, entry.crc, true);
-        trailer.setUint32(4, entry.length, true);
-        let decompressor;
-        try { decompressor = new DecompressionStream('gzip'); }
-        catch (_) { throw scoreFail('scoreUnsupportedBrowser'); }
-        return new Blob([SCORE_GZIP_HEADER, payload, trailer]).stream().pipeThrough(decompressor);
+    function scoreEntryStream(read, payload, entry) {
+        // Feed bounded chunks directly from the window. A single large compressed
+        // entry can span many windows without a second full-size input buffer.
+        let position = 0, trailer, decompressor;
+        if (entry.method === 8) {
+            // ZIP and gzip share raw DEFLATE. The native decoder checks CRC32 and size.
+            trailer = new DataView(new ArrayBuffer(8));
+            trailer.setUint32(0, entry.crc, true);
+            trailer.setUint32(4, entry.length, true);
+            try { decompressor = new DecompressionStream('gzip'); }
+            catch (_) { throw scoreFail('scoreUnsupportedBrowser'); }
+        }
+        const stream = new ReadableStream({
+            start(controller) {
+                if (entry.method === 8) controller.enqueue(SCORE_GZIP_HEADER);
+            },
+            async pull(controller) {
+                if (position < entry.compressed) {
+                    const size = Math.min(65536, entry.compressed - position);
+                    controller.enqueue(await read(payload + position, size, SCORE_READ_WINDOW));
+                    position += size;
+                } else {
+                    if (entry.method === 8) controller.enqueue(new Uint8Array(trailer.buffer));
+                    controller.close();
+                }
+            }
+        });
+        return decompressor ? stream.pipeThrough(decompressor) : stream;
     }
 
-    async function scoreReadJson(file, entry) {
+    async function scoreReadJson(file, entry, read, timing) {
         scoreCheck();
         const headerLength = 30 + entry.nameBytes.length;
-        const header = new Uint8Array(await file.slice(entry.start, entry.start + headerLength).arrayBuffer());
-        scoreCheck();
-        const view = new DataView(header.buffer);
-        if (header.length !== headerLength || view.getUint32(0, true) !== 0x04034b50 || view.getUint16(6, true) !== entry.flags ||
+        const header = await read(entry.start, headerLength, SCORE_READ_WINDOW);
+        const view = new DataView(header.buffer, header.byteOffset, header.length);
+        if (view.getUint32(0, true) !== 0x04034b50 || view.getUint16(6, true) !== entry.flags ||
             view.getUint16(8, true) !== entry.method) throw scoreFail('scoreInvalidZip', file.name);
         const nameLength = view.getUint16(26, true), extraLength = view.getUint16(28, true);
         const payload = entry.start + 30 + nameLength + extraLength;
-        if (nameLength !== entry.nameBytes.length || payload + entry.compressed > entry.directoryOffset ||
+        if (nameLength !== entry.nameBytes.length || payload + entry.compressed > entry.limit ||
             (entry.method === 0 && entry.compressed !== entry.length)) throw scoreFail('scoreInvalidZip', file.name);
         const name = header.subarray(30);
         if (name.some((value, index) => value !== entry.nameBytes[index]) || (!(entry.flags & 8) &&
             (view.getUint32(14, true) !== entry.crc || view.getUint32(18, true) !== entry.compressed || view.getUint32(22, true) !== entry.length))) throw scoreFail('scoreInvalidZip', file.name);
         // scoreZipEntries has already bounded entry.length by SCORE_JSON_LIMIT.
+        const started = performance.now(), previousReadMs = timing.readMs;
         const data = new Uint8Array(entry.length);
-        const reader = scoreEntryStream(file.slice(payload, payload + entry.compressed), entry).getReader();
-        let length = 0;
+        const reader = scoreEntryStream(read, payload, entry).getReader();
+        let length = 0, nextCheck = 1048576;
         try {
             while (true) {
                 scoreCheck();
@@ -3927,15 +4032,22 @@
                 if (length + value.length > data.length) throw scoreFail('scoreInvalidZip', file.name);
                 data.set(value, length);
                 length += value.length;
+                if (length >= nextCheck) {
+                    await scoreCheckpoint();
+                    nextCheck = length + 1048576;
+                }
             }
         } catch (error) {
             if (isUserStopError(error)) throw error;
             throw scoreFail('scoreInvalidZip', file.name);
         } finally { try { await reader.cancel(); } catch (_) {} }
         if (length !== entry.length || (entry.method === 0 && await scoreCrc(data) !== entry.crc)) throw scoreFail('scoreInvalidZip', file.name);
+        const jsonStarted = performance.now();
+        timing.inflateMs += jsonStarted - started - (timing.readMs - previousReadMs);
         let parsed;
         try { parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data)); }
         catch (_) { throw scoreFail('scoreInvalidData', entry.name); }
+        timing.jsonMs += performance.now() - jsonStarted;
         scoreCheck();
         return parsed;
     }
@@ -3971,11 +4083,45 @@
             pae_inter_mean: inter.count ? scoreRound((inter.sum + inter.correction) / inter.count, 2) : '' };
     }
 
+    // Reduce each summary immediately. Requests and detailed JSON may come later in the ZIP.
+    function scoreSummary(entry, data) {
+        if (!Number.isFinite(data?.ranking_score) ||
+            !Array.isArray(data.chain_ids) || !data.chain_ids.length || data.chain_ids.length > 100 ||
+            data.chain_ids.some(id => typeof id !== 'string' || !id || id.length > 32 || /[\x00-\x1f\x7f]/.test(id)) || new Set(data.chain_ids).size !== data.chain_ids.length) throw scoreFail('scoreInvalidData', entry.name);
+        const ids = data.chain_ids, pairs = [];
+        const row = { job: entry.job, model: entry.model, n_chains: ids.length, chain_ids: ids.join(';') };
+        for (const field of SCORE_SCALARS) row[field] = scoreRound(data[field]);
+        for (const field of ['chain_iptm', 'chain_ptm']) {
+            const values = data[field] ?? [];
+            if (!Array.isArray(values) || values.length > ids.length) throw scoreFail('scoreInvalidData', entry.name);
+            ids.forEach((id, index) => { row[field + '_' + id] = scoreRound(values[index]); });
+        }
+        for (const field of ['chain_pair_iptm', 'chain_pair_pae_min']) {
+            const matrix = data[field] ?? [];
+            if (!Array.isArray(matrix) || matrix.length > ids.length || matrix.some(line => !Array.isArray(line) || line.length > ids.length)) throw scoreFail('scoreInvalidData', entry.name);
+            for (let i = 0; i < ids.length; i++) for (let j = 0; j < ids.length; j++) {
+                if (i !== j) row['pair_' + field.replace('chain_pair_', '') + '_' + ids[i] + '_' + ids[j]] = scoreRound(matrix[i]?.[j]);
+            }
+        }
+        row.interface_iptm = ids.length > 1 ? scoreRound(data.chain_pair_iptm?.[0]?.[1]) : '';
+        for (let i = 0; i < ids.length; i++) for (let j = 0; j < ids.length; j++) {
+            if (i !== j && data.chain_pair_iptm?.[i]?.[j] !== undefined) pairs.push({ job: entry.job, model: entry.model,
+                chain_i: ids[i], chain_j: ids[j], pair_iptm: row['pair_iptm_' + ids[i] + '_' + ids[j]], pair_pae_min: row['pair_pae_min_' + ids[i] + '_' + ids[j]] });
+        }
+        return { row, pairs };
+    }
+
     async function scoreReadArchive(file) {
-        const entries = await scoreZipEntries(file), requests = new Map(), structures = new Map(), models = new Set(), rows = [], pairs = [];
+        const timing = { reads: 0, readMs: 0, inflateMs: 0, jsonMs: 0, statsMs: 0, hidden: document.hidden };
+        const read = scoreZipReader(file, timing), entries = await scoreZipEntries(file, read);
+        const requests = new Map(), structures = new Map(), summaries = new Map();
         const object = value => value && typeof value === 'object' && !Array.isArray(value);
-        for (const entry of entries.filter(item => item.kind !== 'summary_confidences')) {
-            const data = await scoreReadJson(file, entry);
+        let pairCount = 0;
+        for (const entry of entries) {
+            await scoreCheckpoint();
+            const data = await scoreReadJson(file, entry, read, timing);
+            const started = performance.now();
+            timing.hidden ||= document.hidden;
             if (entry.kind === 'job_request') {
                 if (requests.has(entry.job) || !Array.isArray(data) || data.length !== 1 || !object(data[0]) || !Array.isArray(data[0].sequences)) throw scoreFail('scoreInvalidData', entry.name);
                 const sequences = [];
@@ -3992,45 +4138,35 @@
                 requests.set(entry.job, { name: data[0].name || entry.job, sequences });
             } else {
                 const key = JSON.stringify([entry.job, entry.model]);
-                if (!Number.isSafeInteger(entry.model) || structures.has(key)) throw scoreFail('scoreInvalidData', entry.name);
-                structures.set(key, await scoreStructure(data));
-            }
-        }
-        for (const entry of entries.filter(item => item.kind === 'summary_confidences')) {
-            scoreCheck();
-            const data = await scoreReadJson(file, entry), key = JSON.stringify([entry.job, entry.model]);
-            if (!object(data) || models.has(key) || !Number.isSafeInteger(entry.model) || typeof data.ranking_score !== 'number' || !Number.isFinite(data.ranking_score) ||
-                !Array.isArray(data.chain_ids) || !data.chain_ids.length || data.chain_ids.length > 100 ||
-                data.chain_ids.some(id => typeof id !== 'string' || !id || id.length > 32 || /[\x00-\x1f\x7f]/.test(id)) || new Set(data.chain_ids).size !== data.chain_ids.length) throw scoreFail('scoreInvalidData', entry.name);
-            models.add(key);
-            const ids = data.chain_ids, request = requests.get(entry.job), sequences = request?.sequences || [];
-            const row = { job: entry.job, job_name: request?.name || entry.job, source_zip: file.name, model: entry.model,
-                n_chains: ids.length, chain_ids: ids.join(';'), long_peptide: sequences[0] || '', long_peptide_len: (sequences[0] || '').length,
-                short_peptide: sequences[1] || '', short_peptide_len: (sequences[1] || '').length, _sequences: JSON.stringify(sequences) };
-            for (const field of SCORE_SCALARS) row[field] = scoreRound(data[field]);
-            for (const field of ['chain_iptm', 'chain_ptm']) {
-                const values = data[field] ?? [];
-                if (!Array.isArray(values) || values.length > ids.length) throw scoreFail('scoreInvalidData', entry.name);
-                ids.forEach((id, index) => { row[field + '_' + id] = scoreRound(values[index]); });
-            }
-            for (const field of ['chain_pair_iptm', 'chain_pair_pae_min']) {
-                const matrix = data[field] ?? [];
-                if (!Array.isArray(matrix) || matrix.length > ids.length || matrix.some(line => !Array.isArray(line) || line.length > ids.length)) throw scoreFail('scoreInvalidData', entry.name);
-                for (let i = 0; i < ids.length; i++) for (let j = 0; j < ids.length; j++) {
-                    if (i !== j) row['pair_' + field.replace('chain_pair_', '') + '_' + ids[i] + '_' + ids[j]] = scoreRound(matrix[i]?.[j]);
+                if (!Number.isSafeInteger(entry.model)) throw scoreFail('scoreInvalidData', entry.name);
+                if (entry.kind === 'full_data') {
+                    if (structures.has(key)) throw scoreFail('scoreInvalidData', entry.name);
+                    structures.set(key, await scoreStructure(data));
+                } else {
+                    if (summaries.has(key)) throw scoreFail('scoreInvalidData', entry.name);
+                    const summary = scoreSummary(entry, data);
+                    summaries.set(key, { name: entry.name, key, ...summary });
+                    pairCount += summary.pairs.length;
+                    if (summaries.size > SCORE_ROW_LIMIT || pairCount > 1000000) throw scoreFail('scoreLimit', file.name);
                 }
             }
-            row.interface_iptm = ids.length > 1 ? scoreRound(data.chain_pair_iptm?.[0]?.[1]) : '';
-            Object.assign(row, structures.get(key) || {});
-            rows.push(row);
-            for (let i = 0; i < ids.length; i++) for (let j = 0; j < ids.length; j++) {
-                if (i !== j && data.chain_pair_iptm?.[i]?.[j] !== undefined) pairs.push({ job: entry.job, model: entry.model,
-                    chain_i: ids[i], chain_j: ids[j], pair_iptm: row['pair_iptm_' + ids[i] + '_' + ids[j]], pair_pae_min: row['pair_pae_min_' + ids[i] + '_' + ids[j]] });
-            }
-            if (rows.length > SCORE_ROW_LIMIT || pairs.length > 1000000) throw scoreFail('scoreLimit', file.name);
+            timing.statsMs += performance.now() - started;
         }
-        if (!rows.length) throw scoreFail('scoreNoModels', file.name);
-        return { rows, pairs };
+        if (!summaries.size) throw scoreFail('scoreNoModels', file.name);
+        // Preserve filename order for CSV pairs and tied rankings, independent of disk order.
+        const started = performance.now(), rows = [], pairs = [];
+        for (const summary of [...summaries.values()].sort((a, b) => scoreCompare(a.name, b.name))) {
+            await scoreCheckpoint();
+            const { row, key } = summary, request = requests.get(row.job), sequences = request?.sequences || [];
+            Object.assign(row, { job_name: request?.name || row.job,
+                long_peptide: sequences[0] || '', long_peptide_len: (sequences[0] || '').length,
+                short_peptide: sequences[1] || '', short_peptide_len: (sequences[1] || '').length,
+                _sequences: JSON.stringify(sequences) }, structures.get(key));
+            rows.push(row);
+            pairs.push(...summary.pairs);
+        }
+        timing.statsMs += performance.now() - started;
+        return { rows, pairs, timing };
     }
 
     function scoreFields(rows, base) {
@@ -4226,12 +4362,15 @@
                     current = item.name;
                     setDownloadMessage('scoreReading', { index: index + 1, total: handles.length, name: item.name });
                     await sleep(0); scoreCheck();
-                    const started = Date.now();
-                    const parsed = await scoreReadArchive(item.file);
-                    for (const row of parsed.rows) row.source_zip = item.name;
-                    if ((modelCount += parsed.rows.length) > SCORE_ROW_LIMIT || (pairCount += parsed.pairs.length) > 1000000) throw scoreFail('scoreLimit');
-                    archives.push({ name: item.name, fileName: item.fileName, directory: item.directory, ...parsed });
-                    addLog(t('scoreLogParsed', { index: index + 1, total: handles.length, name: item.name, bytes: item.file.size, models: parsed.rows.length, pairs: parsed.pairs.length, ms: Date.now() - started }), 'debug');
+                    const started = performance.now();
+                    const { rows, pairs, timing } = await scoreReadArchive(item.file);
+                    for (const row of rows) row.source_zip = item.name;
+                    if ((modelCount += rows.length) > SCORE_ROW_LIMIT || (pairCount += pairs.length) > 1000000) throw scoreFail('scoreLimit');
+                    archives.push({ name: item.name, fileName: item.fileName, directory: item.directory, rows, pairs });
+                    addLog(t('scoreLogParsed', { index: index + 1, total: handles.length, name: item.name, bytes: item.file.size,
+                        models: rows.length, pairs: pairs.length, ms: Math.round(performance.now() - started), reads: timing.reads,
+                        readMs: Math.round(timing.readMs), inflateMs: Math.round(timing.inflateMs), jsonMs: Math.round(timing.jsonMs),
+                        statsMs: Math.round(timing.statsMs), visibility: t(timing.hidden ? 'scoreHidden' : 'scoreVisible') }), 'debug');
                 }
                 setDownloadMessage('scorePreparing', { total: handles.length, models: modelCount });
                 await sleep(0); scoreCheck();
@@ -4892,6 +5031,7 @@
                 await waitIfPaused();
                 setProgressCurrent(i);
                 updateBtnText(`${i} / ${maxJobs}`);
+                if (getSelectedHistoryStatuses().join() !== 'saved draft') throw new Error(t('historyFiltersChanged'));
                 const rows = getRows();
                 addLog(t('draftProgress', { current: i, total: maxJobs, rows: rows.length }));
                 if (rows.length === 0) {
@@ -4903,31 +5043,9 @@
                 const draftIdentity = getDraftIdentity(rows[0]);
                 addLog(t('submissionLogTarget', { index: i, name: taskLabel }), 'debug');
 
+                if (visiblePreviews().length) throw new Error(t('submissionNotReady'));
                 simulateClick(rows[0], 'rgba(0,0,255,0.2)');
-                await controlledSleep(500);
-
-                const continueBtn = findButtonByText("Continue and preview job");
-                if (continueBtn) {
-                    addLog(t('foundContinue'), 'debug');
-                    simulateClick(continueBtn, 'rgba(0,255,0,0.3)');
-                    await controlledSleep(WAIT_FOR_MODAL);
-                } else {
-                    const reason = t('missingContinue');
-                    addLog(reason, 'warn');
-                    recordProgressResult('skipped', { label: taskLabel, reason });
-                    continue;
-                }
-
-                let confirmBtn = findButtonByText("Confirm and submit");
-                if (!confirmBtn) {
-                     if (document.body.innerText.includes("Daily quota")) throw new Error(t('quotaFull'));
-                     const reason = t('missingConfirm');
-                     addLog(reason, 'warn');
-                     recordProgressResult('skipped', { label: taskLabel, reason });
-                     continue;
-                }
-                addLog(t('foundConfirm'), 'debug');
-                await submitAndConfirm(confirmBtn, draftIdentity);
+                await submitAndConfirm(draftIdentity);
                 addLog(t('draftDone', { index: i }));
                 recordProgressResult('success');
                 await recordFastaSubmission(draftIdentity);
@@ -4954,85 +5072,47 @@
         let finalStatus = 'completed';
         let finalMessage = '';
         try {
+            // Pin the confirmed page order. A refreshed list may move a processed job to another index.
+            const planned = getRows().slice(0, maxJobs).map(failedRowIdentity);
             for (let i = 0; i < maxJobs; i++) {
                 await waitIfPaused();
                 setProgressCurrent(i + 1);
                 updateBtnText(`Job ${i + 1} / ${maxJobs}`);
                 addLog(t('failedProgress', { current: i + 1, total: maxJobs }));
 
-                // 1. 确保在 Failed 页面
-                await backToFailedTab();
-                await controlledSleep(1500);
-
-                const rows = getRows();
-                if (i >= rows.length) {
+                addLog(t('backFailedTab'), 'debug');
+                await ensureHistoryStatuses('failed', checkStop);
+                const targetRow = await waitForSubmissionUi(() => {
+                    const history = historyStatusRoot();
+                    if (!history || downloadHistoryLoading(history, true) || visiblePreviews().length) return null;
+                    if (getSelectedHistoryStatuses(history).join() !== 'failed') throw new Error(t('historyFiltersChanged'));
+                    const row = getRows()[i];
+                    if (row && failedRowIdentity(row) !== planned[i]) throw new Error(t('failedListChanged'));
+                    return row;
+                });
+                if (!targetRow) {
+                    if (visiblePreviews().length || downloadHistoryLoading(historyStatusRoot() || document, true)) throw new Error(t('submissionNotReady'));
                     finalMessage = t('failedAllDoneDetail');
                     addLog(t('failedAllDoneLog'));
                     break;
                 }
-                const targetRow = rows[i];
                 const taskLabel = getTaskLabel(targetRow, `Failed job ${i + 1}`);
                 targetRow.scrollIntoView({behavior: "auto", block: "center"});
 
-                // 2. 点击菜单 (3个点)
-                const menuClicked = await clickMenuOnRow(targetRow);
-                if (!menuClicked) {
+                if (!await openFailedClone(targetRow, i + 1, planned[i])) {
                     const reason = t('missingMenu', { index: i + 1 });
                     addLog(reason, 'warn');
                     recordProgressResult('skipped', { label: taskLabel, reason });
                     continue;
                 }
-                // 等待菜单弹出，这里多给一点时间
-                await controlledSleep(800);
-
-                // 3. 【核心修复】点击 Clone
-                const cloneClicked = await clickCloneOption();
-                if (!cloneClicked) {
-                    const reason = t('missingClone', { index: i + 1 });
-                    addLog(reason, 'warn');
-                    recordProgressResult('skipped', { label: taskLabel, reason });
-                    // 点击 body 关闭可能已打开的菜单
-                    document.body.click();
-                    await controlledSleep(500);
-                    continue;
-                }
-
-                // 4. 等待跳转
-                updateBtnText("Cloning...");
-                await controlledSleep(WAIT_FOR_PAGE_LOAD);
-
-                // 5. 点击 Continue
-                let continueBtn = null;
-                for(let w=0; w<15; w++) { // 7.5秒轮询
-                    await controlledSleep(500);
-                    continueBtn = findButtonByText("Continue and preview job");
-                    if(continueBtn) break;
-                }
-
-                if (!continueBtn) {
-                    const reason = t('missingCloneContinue');
-                    addLog(reason, 'warn');
-                    recordProgressResult('skipped', { label: taskLabel, reason });
-                    continue;
-                }
-                addLog(t('foundContinue'), 'debug');
-                simulateClick(continueBtn);
-                await controlledSleep(WAIT_FOR_MODAL);
-
-                // 6. 点击 Confirm
-                let confirmBtn = findButtonByText("Confirm and submit");
-                if (!confirmBtn) {
-                     if (document.body.innerText.includes("Daily quota")) throw new Error(t('quotaFull'));
-                     if (continueBtn) simulateClick(continueBtn); // 再次尝试点击continue
-                     await controlledSleep(1000);
-                     confirmBtn = findButtonByText("Confirm and submit");
-                     if (!confirmBtn) throw new Error(t('missingConfirmError'));
-                }
-                addLog(t('foundConfirm'), 'debug');
-                await submitAndConfirm(confirmBtn);
+                updateBtnText('Cloning...');
+                await submitAndConfirm();
                 addLog(t('failedSubmitted', { index: i + 1 }));
                 recordProgressResult('success');
-                await controlledSleep(2500);
+                // Wait for the confirmed clone to leave the preview before opening another row.
+                if (!await waitForSubmissionUi(() => !visiblePreviews().length)) {
+                    throw new Error(t('previewStillOpen'));
+                }
             }
 
         } catch (e) {

@@ -172,7 +172,10 @@ function showContinue(name){
   if(id==='account-switch-submission')window.WIZ_global_data.oPEP7c='second@example.com';
   document.getElementById('overlay').replaceChildren();
   const button=document.createElement('button');button.textContent='Continue and preview job';
-  button.onclick=()=>showPreview(name);
+  if(id==='delayed-controls'){
+    button.disabled=true;setTimeout(()=>button.disabled=false,750);
+  }
+  button.onclick=()=>{state.previews=(state.previews||0)+1;showPreview(name)};
   document.getElementById('request').replaceChildren(button);
 }
 function renderRows(){
@@ -187,6 +190,7 @@ function renderRows(){
     row.onclick=()=>{if(!failed)showContinue(name)};
     menu.onclick=event=>{
       event.stopPropagation();
+      if(id==='failed-return'&&document.querySelector('gdm-af-preview-dialog'))state.errors.push('Opened a row before the previous preview closed');
       const clone=document.createElement('button');clone.textContent='Clone and reuse';clone.setAttribute('role','menuitem');
       clone.onclick=()=>showContinue(name);document.getElementById('overlay').replaceChildren(clone);
     };
@@ -212,12 +216,34 @@ function showPreview(name){
   const quota=document.createElement('p');quota.textContent='Remaining jobs: 30';
   const confirm=document.createElement('button');confirm.className='confirm';confirm.textContent='Confirm and submit job';
   preview.append(title,quota,confirm);modal.append(preview);document.getElementById('overlay').replaceChildren(modal);
+  if(id==='delayed-controls'){
+    confirm.setAttribute('aria-disabled','true');setTimeout(()=>confirm.removeAttribute('aria-disabled'),350);
+  }
+  if(id==='paused-preview'){
+    ui('pause-btn').click();setTimeout(()=>{state.pausedCalls=state.calls;ui('pause-btn').click()},350);
+  }
+  if(id==='stop-preview')setTimeout(()=>ui('stop-btn').click(),10);
+  if(id==='delayed-preview-name'){
+    input.remove();setTimeout(()=>title.append(input),250);
+  }
+  if(id==='changed-preview-filter')setTimeout(()=>document.getElementById('mode').textContent='Completed',10);
+  if(id==='wrong-preview')input.value='another_draft';
+  if(id==='zero-preview')quota.textContent='Remaining jobs: 0';
   confirm.onclick=()=>{
+    if(!input.isConnected)state.errors.push('Submitted before the preview name appeared');
+    if(confirm.getAttribute('aria-disabled')==='true')state.errors.push('Disabled confirmation clicked');
     state.calls++;state.names.push(name);
-    if(state.names.filter(value=>value===name).length>1)return;
+    if(state.names.filter(value=>value===name).length>1){toast('Failed to launch duplicate');return}
     if(draftBatch){
       toast('Job launch pending.');
       setTimeout(()=>{state.acknowledged.push(name);toast('Job successfully launched.');setTimeout(()=>updateAfterSubmission(name),350)},300);
+    }else if(id==='failed-preview-stuck'){
+      toast('Job successfully launched.');
+    }else if(id==='failed-reordered'){
+      toast('Job successfully launched.');queue.splice(0,2,queue[1],queue[0]);renderRows();updateAfterSubmission(name);
+    }else if(id==='failed-return'){
+      toast('Job launch pending.');
+      setTimeout(()=>{toast('Job successfully launched.');setTimeout(()=>updateAfterSubmission(name),400)},100);
     }else if(id==='delayed-success'){
       setTimeout(()=>{toast('Job successfully launched.');updateAfterSubmission(name)},1800);
     }else if(id==='old-success'){
@@ -646,7 +672,7 @@ async function checkAccountManager(){
   // The fixture authorizes only its script URL; it must not create a default
   // TrustedHTML policy that would hide unsafe HTML writes inside the userscript.
   const scriptPolicy=id==='startup-trusted-types'?trustedTypes.createPolicy('af3-fixture-script',{createScriptURL:value=>value}):null;
-  const scriptUrl='/script.js'+(draftBatch?'?fast-draft=1':'');
+  const scriptUrl='/script.js';
   script.src=scriptPolicy?scriptPolicy.createScriptURL(scriptUrl):scriptUrl;
   await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=()=>reject(Error('Cannot load userscript'));document.head.append(script)});
   if(id==='startup-trusted-types'){
@@ -794,7 +820,7 @@ async function checkAccountManager(){
   }
   const initialQueue=queue.slice();
   if(pagedBatch)assert(document.querySelectorAll('#rows tr').length===10,'Expected exactly 10 visible rows, not the whole queue');
-  ui('v20-count').value=pagedBatch?30:['multi-success','stale-row','server-error','failed-error'].includes(id)?2:1;
+  ui('v20-count').value=pagedBatch?30:['multi-success','stale-row','server-error','failed-error','failed-return','failed-preview-stuck','failed-reordered'].includes(id)?2:1;
   ui(failed?'retry-btn':'v20-btn').click();
   if(pagedBatch){
     assert(state.prompts.length===1,'Expected one startup confirmation');
@@ -817,7 +843,17 @@ async function checkAccountManager(){
   await pause(1100);
   const successes=successCount();
   assert(state.errors.length===0,state.errors.join('; '));
-  if(draftBatch){
+  if(['wrong-preview','zero-preview','stop-preview','changed-preview-filter'].includes(id)){
+    assert(state.previews===1&&state.calls===0&&successes===0,'Unsafe preview reached submission');
+  }else if(id==='failed-preview-stuck'||id==='failed-reordered'){
+    assert(state.opened.join(',')==='draft_0'&&state.calls===1&&successes===1,'Wrong retry after a changed list or stale preview');
+    if(id==='failed-preview-stuck')assert(ui('footer-msg').textContent.includes('预览'),'Wrong error for an unclosed preview');
+  }else if(['delayed-controls','delayed-preview-name','paused-preview'].includes(id)){
+    assert(state.previews===1&&state.calls===1&&successes===1,'Ready controls were missed or retried');
+    if(id==='paused-preview')assert(state.pausedCalls===0,'Submitted during pause');
+  }else if(id==='failed-return'){
+    assert(state.previews===2&&state.names.join(',')==='draft_0,draft_1'&&successes===2,'Reused a previous preview or advanced before clone was ready');
+  }else if(draftBatch){
     const expected=id==='draft-batch-30'?30:13;
     const names=Array.from({length:expected},(_,i)=>'draft_'+i);
     assert(state.calls===expected&&new Set(state.names).size===expected,'Wrong number of single-click submissions: '+state.calls);
@@ -863,7 +899,8 @@ SCENARIOS = [
     'account-storage', 'account-storage-blocked', 'account-cross-tab', 'account-migration', 'account-switch-submission', 'account-switch-confirm',
     'stop-confirmed-refresh', 'delayed-success', 'old-success', 'server-error', 'no-toast', 'sandbox-event-window',
     'failed-success', 'failed-error', 'failed-sandbox-event-window', 'stop-in-flight', 'stale-row',
-    'multi-success', 'paused-success',
+    'multi-success', 'paused-success', 'delayed-controls', 'paused-preview', 'stop-preview', 'wrong-preview', 'zero-preview', 'failed-return',
+    'delayed-preview-name', 'changed-preview-filter', 'failed-preview-stuck', 'failed-reordered',
     'draft-batch-30', 'draft-batch-exhausted', 'draft-batch-cancel', 'draft-batch-loading', 'failed-batch-limit',
 ]
 
@@ -877,15 +914,6 @@ def main():
     scenarios = [name.strip() for name in os.environ.get('AF_TEST_CASES', ','.join(SCENARIOS)).split(',') if name.strip()]
     if not scenarios or set(scenarios) - set(SCENARIOS):
         raise SystemExit('Unknown or empty AF_TEST_CASES selection.')
-    fast_script = script.replace(b'\r\n', b'\n')
-    if any(name.startswith('draft-batch-') for name in scenarios):
-        # Only shorten presentation delays; acknowledgements, polling and fixture timers stay real.
-        for old, new in [
-            (b'const WAIT_FOR_MODAL = 2000;', b'const WAIT_FOR_MODAL = 100;'),
-            (b"simulateClick(rows[0], 'rgba(0,0,255,0.2)');\n                await controlledSleep(500);", b"simulateClick(rows[0], 'rgba(0,0,255,0.2)');\n                await controlledSleep(100);"),
-        ]:
-            assert fast_script.count(old) == 1, 'Draft timing anchor changed'
-            fast_script = fast_script.replace(old, new, 1)
     page = PAGE.replace('__SCENARIOS__', json.dumps(scenarios)).encode('utf-8')
     candidates = [
         Path(os.environ.get('PROGRAMFILES(X86)', 'C:/Program Files (x86)')) / 'Microsoft/Edge/Application/msedge.exe',
@@ -910,7 +938,7 @@ def main():
             if path == '/case' and self.path.split('?', 1)[-1] == 'id=startup-trusted-types':
                 self.send_header('Content-Security-Policy', "require-trusted-types-for 'script'")
             self.end_headers()
-            self.wfile.write((fast_script if request.query == 'fast-draft=1' else script) if path == '/script.js' else CASE.encode('utf-8') if path == '/case' else page)
+            self.wfile.write(script if path == '/script.js' else CASE.encode('utf-8') if path == '/case' else page)
 
         def do_POST(self):
             if self.path != '/results':
