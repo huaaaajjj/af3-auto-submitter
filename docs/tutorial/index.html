@@ -36,7 +36,7 @@
     </nav>
     <article>
       <header id="daily" class="guide-intro">
-        <a class="version" href="https://github.com/huaaaajjj/af3-auto-submitter/releases">AF3 自动助手 · v5.0.16</a>
+        <a class="version" href="https://github.com/huaaaajjj/af3-auto-submitter/releases">AF3 自动助手 · v5.0.17</a>
         <h1>从 FASTA 到结果汇总</h1>
         <p class="intro">第一次使用时，先用示例文件生成本地批次，检查文件和任务数。这一步无需上传序列。</p>
         <p>已有官网草稿可直接看<a href="#submit">提交与重跑</a>。上次中断了，就从<a href="#resume">恢复进度</a>继续。已下载结果可直接<a href="#csv">提取 CSV</a>。</p>
@@ -188,10 +188,11 @@ GAVLIPFYWSTCMNQDEKRH</code></pre>
         <h2>把多个 ZIP 汇总为 CSV</h2>
         <p>分开下载的 ZIP 可以一起处理。将它们放在同一文件夹或其子目录中，保留 ZIP 原样即可。提取在浏览器本地进行，无需安装 Python、登录账号或查找官网任务。</p>
         <ol class="steps">
-          <li>在「下载任务」底部点击<strong>选择 ZIP 文件夹 / 提取 CSV…</strong>。选择要汇总的文件夹，例如 <code>results/</code>。</li>
+          <li>在「下载任务」底部，如果会重复汇总同一个文件夹，可以先勾选<strong>跳过已解析的 ZIP</strong>。然后点击<strong>选择 ZIP 文件夹 / 提取 CSV…</strong>，选择要汇总的文件夹，例如 <code>results/</code>。</li>
           <li>核对目录预览、ZIP 数量及清单关联情况，再确认读取。此时取消，脚本不会读取 ZIP 内容或写入报告。</li>
           <li>解析完成后，检查输出位置和即将覆盖的 CSV。确认写入，再看最终保存数量。原 ZIP、输入文件和清单保持不变。</li>
         </ol>
+        <p>第一次勾选并保存时会建立本地缓存。以后勾选该项并选择同一目录时，只重新解析新增或修改过的 ZIP；未变化的 ZIP 仍纳入汇总。</p>
         <h3>先看哪张表？</h3>
         <p>假设你选择了 <code>results/</code>，里面有两个 ZIP，脚本会在这个目录下生成 3 张汇总表，在每个 ZIP 旁各生成 2 张表，共 7 个 CSV。</p>
         <dl class="pairs reports">
@@ -202,7 +203,7 @@ GAVLIPFYWSTCMNQDEKRH</code></pre>
           <dt><code>*_scores_pairs.csv</code></dt><dd>单个 ZIP 内各模型的有向链对指标。</dd>
         </dl>
         <p class="notice"><strong>想查缺失任务？</strong> 直接选含有效 <code>manifest.json</code> 的批次目录，或先在本页打开原批次再选它的 <code>results/</code>。预览里应显示「已关联清单」。如果缺失数显示「—」，脚本无法判断结果是否齐全。</p>
-        <p>ZIP 解析到 100% 后还要确认写入。中途停止时已保存的 CSV 会保留，请以最终计数为准。<a href="https://github.com/huaaaajjj/af3-auto-submitter/blob/main/docs/reference.md">查看匹配规则、指标含义与文件大小限制</a>。</p>
+        <p>ZIP 处理到 100% 后还要确认写入。中途停止时已保存的 CSV 会保留，请以最终计数为准。<a href="https://github.com/huaaaajjj/af3-auto-submitter/blob/main/docs/reference.md">查看匹配规则、指标含义与文件大小限制</a>。</p>
       </section>
 
       <section id="account">

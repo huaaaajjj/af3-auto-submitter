@@ -2,7 +2,7 @@
 
 在 [AlphaFold Server](https://alphafoldserver.com/) 上分批导入 FASTA、提交草稿、重跑失败任务，并把下载的结果 ZIP 汇总为 CSV。脚本通过 Tampermonkey 运行，面板支持中文、英文、日文、韩文、西班牙文和法文。
 
-**[安装或更新 v5.0.16](https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js)** · [图文使用指南](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/) · [版本记录](https://github.com/huaaaajjj/af3-auto-submitter/releases) · [反馈问题](https://github.com/huaaaajjj/af3-auto-submitter/issues)
+**[安装或更新 v5.0.17](https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js)** · [图文使用指南](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/) · [版本记录](https://github.com/huaaaajjj/af3-auto-submitter/releases) · [反馈问题](https://github.com/huaaaajjj/af3-auto-submitter/issues)
 
 本项目基于 [Jiang Siyuan 的 AF3 Auto Submitter](https://github.com/siyuanj/af3-auto-submitter) 开发。感谢原作者开放源码，详见[致谢](#致谢)。
 
@@ -20,7 +20,7 @@
 
 1. 在桌面版 Edge 或 Chrome 中安装 [Tampermonkey](https://www.tampermonkey.net/)，按浏览器提示允许用户脚本运行。
 2. 点击[安装正式版](https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js)，在 Tampermonkey 中确认。只启用一份 AF3 脚本。
-3. 打开 [AlphaFold Server](https://alphafoldserver.com/)，登录并刷新。保留官网英文界面，关闭自动翻译。看到「AF3 自动助手 v5.0.16」后，核对顶部邮箱和官网剩余额度。
+3. 打开 [AlphaFold Server](https://alphafoldserver.com/)，登录并刷新。保留官网英文界面，关闭自动翻译。看到「AF3 自动助手 v5.0.17」后，核对顶部邮箱和官网剩余额度。
 
 **从旧版升级时先备份脚本和脚本数据。** 请保留原条目。如果安装器显示「新安装」，可把完整新版源码粘贴到原脚本编辑器并保存。新建条目可能无法读取原来的账号、备注和额度记录。[查看权限与升级说明](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/#install)
 
@@ -52,7 +52,7 @@ GAVLIPFYWSTCMNQDEKRH
 
 用官网 `Search History` 把列表缩小到目标任务。**官网复选框只用于下载，不能限制提交范围。** 首次建议将「本次数量」改成 `1`，检查账号和额度，再选择对应按钮。
 
-| 面板操作 | v5.0.16 自动选择的 History 标签 |
+| 面板操作 | v5.0.17 自动选择的 History 标签 |
 | --- | --- |
 | 导入草稿、提交草稿 | `Saved draft` |
 | 重跑失败任务 | `Failed` |
@@ -66,6 +66,8 @@ GAVLIPFYWSTCMNQDEKRH
 在「下载任务」按官网 `Modified` 日期查找，起止当天都包含在内。选好任务和下载方式，点 **应用到官网勾选**，复核后手动点击官网 **Download**。分开下载时，每保存一个 ZIP 再点「下一任务」。
 
 把 ZIP 集中放进 `results/` 或独立文件夹，子目录也会扫描。点 **选择 ZIP 文件夹 / 提取 CSV…**，先确认扫描范围，再确认输出和覆盖路径。在所选目录中打开 `all_scores.csv` 查看每个任务的最佳模型，或打开 `all_scores_all_models.csv` 查看全部模型。
+
+如果会反复向同一个目录添加 ZIP，请在提取前勾选 **跳过已解析的 ZIP**。首次勾选并确认保存时会建立本地缓存；下次选同一目录时，未变化的 ZIP 不会重新解压，但它们仍会纳入 CSV 汇总。取消勾选可强制重解析。
 
 ## 遇到问题
 

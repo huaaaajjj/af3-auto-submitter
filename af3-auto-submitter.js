@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AF3 Auto Submitter (huaaaajjj)
 // @namespace    https://github.com/huaaaajjj/af3-auto-submitter
-// @version      5.0.16
+// @version      5.0.17
 // @description  正式版：FASTA 分批保存与草稿导入、提交确认、按日期勾选官网下载、选择本地 ZIP 文件夹提取指标 CSV。
 // @author       Jiang Siyuan; huaaaajjj
 // @homepageURL  https://github.com/huaaaajjj/af3-auto-submitter
@@ -23,7 +23,7 @@
     'use strict';
 
     // --- 配置 ---
-    const SCRIPT_VERSION = '5.0.16';
+    const SCRIPT_VERSION = '5.0.17';
     // ponytail: keep v3 storage/DOM identifiers for upgrades; public releases use main.
     const CONTAINER_ID = 'af3-dev-panel';
     const PANEL_ROOT_ID = 'af3-dev-panel-root';
@@ -699,19 +699,25 @@
         scoreLogOutputs: "CSV write confirmed: {files} outputs, {existing} replacements; folder {folder}.",
         scoreLogSaved: "CSV committed {saved}/{total}: {name}; {bytes} bytes; {ms} ms.",
         submissionLogTarget: "Processing task {index}: {name}. A task click is not a launch confirmation.",
-        scoreHint: "Download ZIPs with the website and put them in one folder (results recommended). Always choose that folder here; preview its tree and confirm before reading ZIP contents. Per-ZIP CSVs stay beside each ZIP; merged tables go in the chosen folder. No manifest or website scan required. Existing CSV replacements need confirmation.",
+        scoreHint: "Download ZIPs with the website and put them in one folder (results recommended). Always choose that folder here; preview its tree and confirm before reading ZIP contents. Per-ZIP CSVs stay beside each ZIP; merged tables go in the chosen folder. No manifest or website scan required. Existing CSV replacements need confirmation. To skip repeat parsing, check the option when exporting and keep the local cache.",
+        scoreSkipParsed: "Skip already parsed ZIPs",
+        scoreCacheHit: "Reused ZIP parse result: {name}.",
+        scoreCacheWrite: "Also create or update the local parse cache: {name}.",
+        scoreSavingCache: "Saved {saved}/{total} CSV files; saving the local parse cache…",
+        scoreCacheReadFailed: "Could not use the local parse cache; ZIPs will be parsed again.",
+        scoreCacheWriteFailed: "The local parse cache was not saved: {detail}. The CSVs were saved.",
         scoreScanning: "Scanning folder structure: {folder}…",
-        scoreReadProgress: "ZIPs parsed: {completed}/{total} ({percent}%)",
+        scoreReadProgress: "ZIPs processed: {completed}/{total} ({percent}%)",
         scoreWriteProgress: "CSVs saved: {completed}/{total} ({percent}%)",
-        scorePreparing: "Parsed {total} ZIPs, {models} models; preparing CSVs and waiting for write confirmation…",
+        scorePreparing: "Processed {total} ZIPs ({skipped} reused), {models} models; preparing CSVs and waiting for write confirmation…",
         scoreScanConfirm: "Chosen folder: {folder}\n{folders} folders; {count} ZIPs; {ignored} other files ignored.\n{tree}\n{association}\nRead these ZIPs and extract scores? Cancelling reads no ZIP contents and writes no CSVs.",
         scoreWithManifest: "Associated manifest: preserve original job order and report missing jobs.",
         scoreWithoutManifest: "No associated manifest: summarize ZIPs only; missing-job counts are not evaluated.",
         scoreMorePaths: "… {count} more paths (included in the scan)",
         scoreReading: "Reading ZIP {index}/{total}: {name}…",
         scoreWriting: "Saved {saved}/{total} CSV files; writing {name}…",
-        scoreConfirm: "Read {count} ZIPs, {models} model rows. Save {files} CSV files? Merged tables: {folder}; per-ZIP reports: beside each ZIP. {association}\nExisting CSVs to overwrite: {existing}.\n{names}\nSource ZIPs, inputs and manifest.json will not change.",
-        scoreDone: "Saved {saved} CSV files in {folder} and its ZIP subfolders: {zips} ZIPs, {jobs} jobs, {models} models; missing manifest jobs: {missing} (— = no manifest).",
+        scoreConfirm: "Processed {count} ZIPs ({skipped} reused), {models} model rows. Save {files} CSV files? Merged tables: {folder}; per-ZIP reports: beside each ZIP. {association}\nExisting CSVs to overwrite: {existing}.\n{names}\nSource ZIPs, inputs and manifest.json will not change.",
+        scoreDone: "Saved {saved} CSV files in {folder} and its ZIP subfolders: {zips} ZIPs ({skipped} reused), {jobs} jobs, {models} models; missing manifest jobs: {missing} (— = no manifest).",
         scoreCancelled: 'Extraction cancelled/stopped. Saved {saved} CSV files; earlier committed files are retained.',
         scoreError: 'Extraction stopped. Saved {saved} CSV files. {detail}',
         scoreInvalidZip: 'Invalid, truncated or CRC-mismatched ZIP: {name}. No scores from this archive were accepted.',
@@ -826,19 +832,25 @@
             scoreLogOutputs: "已确认写入 CSV：共 {files} 个输出、覆盖已有文件 {existing} 个；目录 {folder}。",
             scoreLogSaved: "CSV 已提交 {saved}/{total}：{name}；{bytes} 字节；耗时 {ms} 毫秒。",
             submissionLogTarget: "正在处理第 {index} 个任务：{name}。点击任务不等于已确认提交。",
-            scoreHint: "先用官网下载 ZIP，集中放到一个文件夹（推荐 results）。每次点击都由你选择文件夹，先预览目录结构并确认，再读取 ZIP 提取；不必打开批次或查找官网任务。每包 CSV 放在对应 ZIP 旁，汇总表放在所选目录；替换已有 CSV 前再次确认，原 ZIP 和输入文件不变。",
+            scoreHint: "先用官网下载 ZIP，集中放到一个文件夹（推荐 results）。每次点击都由你选择文件夹，先预览目录结构并确认，再读取 ZIP 提取；不必打开批次或查找官网任务。每包 CSV 放在对应 ZIP 旁，汇总表放在所选目录；替换已有 CSV 前再次确认，原 ZIP 和输入文件不变。若要跳过重复解析，请在提取时勾选复选框并保留本地缓存。",
+            scoreSkipParsed: "跳过已解析的 ZIP",
+            scoreCacheHit: "已复用 ZIP 解析结果：{name}。",
+            scoreCacheWrite: "同时新建或更新本地解析缓存：{name}。",
+            scoreSavingCache: "CSV 已保存 {saved}/{total}；正在保存本地解析缓存…",
+            scoreCacheReadFailed: "本地解析缓存不可用，将重新解析 ZIP。",
+            scoreCacheWriteFailed: "本地解析缓存未保存：{detail}。CSV 已保存。",
             scoreScanning: "正在扫描文件夹结构：{folder}…",
-            scoreReadProgress: "ZIP 已解析：{completed}/{total}（{percent}%）",
+            scoreReadProgress: "ZIP 已处理：{completed}/{total}（{percent}%）",
             scoreWriteProgress: "CSV 已保存：{completed}/{total}（{percent}%）",
-            scorePreparing: "已解析 {total} 个 ZIP、{models} 个模型；正在汇总并等待写入确认…",
+            scorePreparing: "已处理 {total} 个 ZIP（跳过重复解析 {skipped} 个）、{models} 个模型；正在汇总并等待写入确认…",
             scoreScanConfirm: "所选文件夹：{folder}\n共 {folders} 个目录、{count} 个 ZIP；忽略其他文件 {ignored} 个。\n{tree}\n{association}\n确认读取这些 ZIP 并提取指标？取消不会读取 ZIP 内容，也不会写入 CSV。",
             scoreWithManifest: "已关联清单：按原任务顺序汇总并统计缺失任务。",
             scoreWithoutManifest: "未关联清单：只汇总 ZIP，不判断缺失任务。",
             scoreMorePaths: "… 另有 {count} 个路径（仍纳入扫描）",
             scoreReading: "正在读取 ZIP {index}/{total}：{name}…",
             scoreWriting: "已保存 CSV {saved}/{total}；正在写入 {name}…",
-            scoreConfirm: "已读取 {count} 个 ZIP、{models} 条模型记录，将写入 {files} 个 CSV。汇总表：{folder}；每包报告：对应 ZIP 旁。{association}\n将覆盖的已有 CSV：{existing} 个。\n{names}\n原 ZIP、输入文件和 manifest.json 不修改。",
-            scoreDone: "已在 {folder} 及 ZIP 所在子目录保存 {saved} 个 CSV：{zips} 个 ZIP，{jobs} 个任务，{models} 个模型；清单缺失任务数：{missing}（— 表示未关联清单）。",
+            scoreConfirm: "已处理 {count} 个 ZIP（跳过重复解析 {skipped} 个）、{models} 条模型记录，将写入 {files} 个 CSV。汇总表：{folder}；每包报告：对应 ZIP 旁。{association}\n将覆盖的已有 CSV：{existing} 个。\n{names}\n原 ZIP、输入文件和 manifest.json 不修改。",
+            scoreDone: "已在 {folder} 及 ZIP 所在子目录保存 {saved} 个 CSV：{zips} 个 ZIP（跳过重复解析 {skipped} 个），{jobs} 个任务，{models} 个模型；清单缺失任务数：{missing}（— 表示未关联清单）。",
             scoreCancelled: '提取已取消/停止。已保存 {saved} 个 CSV，之前已提交的文件保留。',
             scoreError: '提取已停止。已保存 {saved} 个 CSV。{detail}',
             scoreInvalidZip: 'ZIP 无效、截断或 CRC 不匹配：{name}；未接受此包的指标。',
@@ -3504,8 +3516,10 @@
             const button = getUiElement(`af3-download-${id}`);
             if (button) button.disabled = busy || !downloadState.complete || downloadState.selected.size === 0;
         }
-        const extract = getUiElement('af3-download-extract');
-        if (extract) extract.disabled = busy;
+        for (const id of ['af3-download-extract', 'af3-score-skip-parsed']) {
+            const control = getUiElement(id);
+            if (control) control.disabled = busy;
+        }
         const next = getUiElement('af3-download-next');
         if (next) {
             next.hidden = downloadState.format !== 'individual';
@@ -3536,7 +3550,7 @@
         const progress = getUiElement('af3-score-progress'), progressText = getUiElement('af3-score-progress-text');
         if (progress && progressText) {
             const key = downloadState.message, vars = downloadState.messageVars;
-            const reading = key === 'scoreReading' || key === 'scorePreparing', writing = key === 'scoreWriting';
+            const reading = key === 'scoreReading' || key === 'scorePreparing', writing = key === 'scoreWriting' || key === 'scoreSavingCache';
             const active = downloadState.busy && downloadState.phase === 'extract' && (reading || writing || key === 'scoreScanning');
             progress.hidden = progressText.hidden = !active;
             let text = '';
@@ -3828,6 +3842,8 @@
     const SCORE_JSON_LIMIT = 128 * 1024 * 1024;
     const SCORE_CSV_LIMIT = 128 * 1024 * 1024;
     const SCORE_ROW_LIMIT = 100000;
+    const SCORE_CACHE_NAME = '.af3-zip-parse-cache.json';
+    const SCORE_CACHE_VERSION = 1; // Bump when ZIP parsing or the cached row format changes.
     const SCORE_SCALARS = ['iptm', 'ptm', 'ranking_score', 'fraction_disordered', 'has_clash'];
     const SCORE_STRUCTURE = ['n_tokens', 'n_atoms', 'plddt_mean', 'plddt_min', 'pae_inter_min', 'pae_inter_mean'];
     const SCORE_SINGLE_FIELDS = ['job', 'job_name', 'model', 'n_chains', 'chain_ids', 'long_peptide', 'long_peptide_len',
@@ -4245,7 +4261,7 @@
         return { outputs, jobs: best.size, models: all.length, missing: manifest ? missing.length : null };
     }
 
-    async function writeScoreCsv(directory, output, verify) {
+    async function writeScoreFile(directory, output, verify) {
         await verify();
         let handle = null, writer = null, committed = false;
         try {
@@ -4272,6 +4288,46 @@
                 }
             }
         }
+    }
+
+    async function scoreReadCache(directory) {
+        let before = null;
+        try {
+            before = await (await directory.getFileHandle(SCORE_CACHE_NAME)).getFile();
+            if (before.size > SCORE_JSON_LIMIT) throw scoreFail('scoreLimit', SCORE_CACHE_NAME);
+            const data = JSON.parse(await before.text());
+            if (data?.version !== SCORE_CACHE_VERSION || !Array.isArray(data.archives) || data.archives.length > 1000) throw new Error();
+            return { before, entries: new Map(data.archives.map(entry => [entry.name, entry])), writable: true };
+        } catch (error) {
+            if (error.name !== 'NotFoundError') addLog(t('scoreCacheReadFailed'), 'warn');
+            return { before, entries: new Map(), writable: Boolean(before) || error.name === 'NotFoundError' };
+        }
+    }
+
+    function scoreCachedArchive(cache, item) {
+        const entry = cache.entries.get(item.name);
+        if (!entry || entry.size !== item.file.size || entry.lastModified !== item.file.lastModified) return null;
+        const { rows, pairs } = entry;
+        const validRow = row => row && typeof row === 'object' && !Array.isArray(row) &&
+            typeof row.job === 'string' && Number.isSafeInteger(row.model) && row.model >= 0 &&
+            Object.values(row).every(value => typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value));
+        if (!Array.isArray(rows) || !rows.length || rows.length > SCORE_ROW_LIMIT || !Array.isArray(pairs) || pairs.length > 1000000 ||
+            !rows.every(row => validRow(row) && typeof row.job_name === 'string' && typeof row._sequences === 'string' &&
+                Number.isSafeInteger(row.n_chains) && row.n_chains >= 1 && row.n_chains <= 100 && Number.isFinite(row.ranking_score)) ||
+            !pairs.every(row => validRow(row) && typeof row.chain_i === 'string' && typeof row.chain_j === 'string')) return null;
+        return entry;
+    }
+
+    function scoreCacheOutput(cache, entries) {
+        // ponytail: one cache per selected root; bound it like other local JSON and keep CSV export independent of cache size.
+        const parts = [`{"version":${SCORE_CACHE_VERSION},"archives":[`];
+        let size = parts[0].length + 2;
+        for (const entry of entries) {
+            const part = new Blob([parts.length > 1 ? ',' : '', JSON.stringify(entry)]);
+            if ((size += part.size) > SCORE_JSON_LIMIT) return null;
+            parts.push(part);
+        }
+        return { name: SCORE_CACHE_NAME, before: cache.before, text: new Blob([...parts, ']}']) };
     }
 
     async function scoreDefaultDirectory(directory) {
@@ -4306,6 +4362,7 @@
     async function extractResultScores() {
         if (isWorkflowBusy()) return;
         if (typeof window.showDirectoryPicker !== 'function' || !navigator.locks?.request) { setDownloadMessage('scoreError', { saved: 0, detail: t('scoreFolderUnsupported') }); return; }
+        const skipParsed = getUiElement('af3-score-skip-parsed')?.checked;
         downloadState.busy = true; downloadState.stop = false; downloadState.phase = 'extract';
         addLog(t('scoreLogStart'));
         resetDownloadQueue(); checkSystemStatus();
@@ -4356,23 +4413,28 @@
                     scoreCheck();
                 };
                 await verify();
-                const archives = [];
-                let modelCount = 0, pairCount = 0;
+                const cache = skipParsed ? await scoreReadCache(directory) : null;
+                const archives = [], cacheEntries = [];
+                let modelCount = 0, pairCount = 0, skipped = 0;
                 for (const [index, item] of handles.entries()) {
                     current = item.name;
                     setDownloadMessage('scoreReading', { index: index + 1, total: handles.length, name: item.name });
                     await sleep(0); scoreCheck();
                     const started = performance.now();
-                    const { rows, pairs, timing } = await scoreReadArchive(item.file);
+                    const cached = cache && scoreCachedArchive(cache, item);
+                    const { rows, pairs, timing } = cached || await scoreReadArchive(item.file);
+                    if (cached) skipped++;
+                    if (cache?.writable) cacheEntries.push({ name: item.name, size: item.file.size, lastModified: item.file.lastModified, rows, pairs });
                     for (const row of rows) row.source_zip = item.name;
                     if ((modelCount += rows.length) > SCORE_ROW_LIMIT || (pairCount += pairs.length) > 1000000) throw scoreFail('scoreLimit');
                     archives.push({ name: item.name, fileName: item.fileName, directory: item.directory, rows, pairs });
-                    addLog(t('scoreLogParsed', { index: index + 1, total: handles.length, name: item.name, bytes: item.file.size,
+                    if (cached) addLog(t('scoreCacheHit', { name: item.name }), 'debug');
+                    else addLog(t('scoreLogParsed', { index: index + 1, total: handles.length, name: item.name, bytes: item.file.size,
                         models: rows.length, pairs: pairs.length, ms: Math.round(performance.now() - started), reads: timing.reads,
                         readMs: Math.round(timing.readMs), inflateMs: Math.round(timing.inflateMs), jsonMs: Math.round(timing.jsonMs),
                         statsMs: Math.round(timing.statsMs), visibility: t(timing.hidden ? 'scoreHidden' : 'scoreVisible') }), 'debug');
                 }
-                setDownloadMessage('scorePreparing', { total: handles.length, models: modelCount });
+                setDownloadMessage('scorePreparing', { total: handles.length, models: modelCount, skipped });
                 await sleep(0); scoreCheck();
                 const report = scoreOutputs(archives, manifest);
                 for (const output of report.outputs) {
@@ -4381,17 +4443,30 @@
                     catch (error) { if (error.name !== 'NotFoundError') throw error; }
                 }
                 const overwrite = report.outputs.filter(output => output.before).map(output => output.path || output.name);
-                if (!confirm(t('scoreConfirm', { count: handles.length, models: report.models, folder: directory.name, files: report.outputs.length,
-                    existing: overwrite.length, names: overwrite.join('\n') || '—', association }))) { setDownloadMessage('scoreCancelled', { saved }); return; }
+                const updateCache = cache?.writable && (skipped !== handles.length || cache.entries.size !== handles.length);
+                const cacheOutput = updateCache ? scoreCacheOutput(cache, cacheEntries) : null;
+                const cacheNotice = cacheOutput ? '\n' + t('scoreCacheWrite', { name: cacheOutput.name }) : '';
+                scoreCheck();
+                if (!confirm(t('scoreConfirm', { count: handles.length, skipped, models: report.models, folder: directory.name, files: report.outputs.length,
+                    existing: overwrite.length, names: overwrite.join('\n') || '—', association }) + cacheNotice)) { setDownloadMessage('scoreCancelled', { saved }); return; }
                 addLog(t('scoreLogOutputs', { files: report.outputs.length, existing: overwrite.length, folder: directory.name }));
                 for (const output of report.outputs) {
                     current = output.path || output.name;
                     setDownloadMessage('scoreWriting', { saved, total: report.outputs.length, name: current });
                     const started = Date.now();
-                    await writeScoreCsv(output.directory, output, verify); saved++;
+                    await writeScoreFile(output.directory, output, verify); saved++;
                     addLog(t('scoreLogSaved', { saved, total: report.outputs.length, name: current, bytes: new Blob([output.text]).size, ms: Date.now() - started }));
                 }
-                const vars = { zips: handles.length, jobs: report.jobs, models: report.models, missing: report.missing ?? '—', saved, folder: directory.name };
+                if (cacheOutput) {
+                    current = cacheOutput.name;
+                    setDownloadMessage('scoreSavingCache', { saved, total: report.outputs.length });
+                    try { await writeScoreFile(directory, cacheOutput, verify); }
+                    catch (error) {
+                        if (isUserStopError(error) || error.resultCleanup) throw error;
+                        addLog(t('scoreCacheWriteFailed', { detail: error.message }), 'warn');
+                    }
+                } else if (updateCache) addLog(t('scoreCacheWriteFailed', { detail: t('scoreLimit', { name: SCORE_CACHE_NAME }) }), 'warn');
+                const vars = { zips: handles.length, skipped, jobs: report.jobs, models: report.models, missing: report.missing ?? '—', saved, folder: directory.name };
                 setDownloadMessage('scoreDone', vars);
             });
         } catch (error) {
@@ -4474,6 +4549,10 @@
         const queue = document.createElement('p'); queue.id = 'af3-download-queue';
         queue.setAttribute('role', 'status'); queue.setAttribute('aria-live', 'polite'); section.appendChild(queue);
         const hint = translated('p', 'downloadHint'); hint.className = 'af3-help af3-download-hint'; section.appendChild(hint);
+        const skipLabel = document.createElement('label'); skipLabel.className = 'af3-job';
+        const skipParsed = document.createElement('input'); skipParsed.id = 'af3-score-skip-parsed'; skipParsed.type = 'checkbox';
+        skipParsed.setAttribute('aria-describedby', 'af3-score-hint');
+        skipLabel.append(skipParsed, translated('span', 'scoreSkipParsed')); section.appendChild(skipLabel);
         const extract = translated('button', 'scoreExtract'); extract.type = 'button'; extract.id = 'af3-download-extract';
         extract.onclick = extractResultScores; section.appendChild(extract);
         const progressText = document.createElement('p'); progressText.id = 'af3-score-progress-text'; progressText.className = 'af3-help'; progressText.hidden = true;
@@ -4481,7 +4560,7 @@
         const progress = document.createElement('progress'); progress.id = 'af3-score-progress'; progress.hidden = true;
         progress.setAttribute('aria-labelledby', progressText.id); progress.setAttribute('aria-describedby', status.id);
         section.append(progressText, progress);
-        const scoreHint = translated('p', 'scoreHint'); scoreHint.className = 'af3-help'; section.appendChild(scoreHint);
+        const scoreHint = translated('p', 'scoreHint'); scoreHint.id = 'af3-score-hint'; scoreHint.className = 'af3-help'; section.appendChild(scoreHint);
         return section;
     }
 

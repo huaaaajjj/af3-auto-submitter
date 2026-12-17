@@ -166,6 +166,7 @@ class Directory {
    if(!dir.files.has(name))throw absent();return dir.files.get(name);
   },async createWritable(options={}){
    fs.writers.push(options.mode);const csv=name.endsWith('.csv');let staged='';
+   if(name==='.af3-zip-parse-cache.json'&&fs.denyCache)throw new DOMException('Locked','NoModificationAllowedError');
    if(csv&&id==='score-write-denied')throw new DOMException('Disk full','QuotaExceededError');
    return {async write(data){
     if(csv&&id==='score-progress'){
@@ -234,11 +235,11 @@ window.confirm=message=>{
   assert(label.textContent.includes('2/2 (100%)'),'Final ZIP parsing percentage is wrong');
   assert(uiStatus().includes('preparing CSV'),'Missing report-preparation phase');
   ui('language-select').value='zh';ui('language-select').dispatchEvent(new Event('change'));
-  assert(label.textContent.includes('ZIP 已解析')&&progress.value===2,'Progress translation reset its value');
+  assert(label.textContent.includes('ZIP 已处理')&&progress.value===2,'Progress translation reset its value');
   ui('language-select').value='en';ui('language-select').dispatchEvent(new Event('change'));
  }
  if(id==='score-output-change')output.put('all_scores.csv','new external CSV');
- return id!=='score-cancel';
+ return id!=='score-cancel'&&!fs.rejectWrite;
 };
 const uiStatus=()=>ui('download-status')?.textContent||'';
 async function waitFor(read,label,timeout=15000){const end=Date.now()+timeout;while(Date.now()<end){if(read())return;await pause(20)}throw Error(label+': '+uiStatus()+'; '+state.errors.join('; '))}
@@ -295,6 +296,43 @@ async function table(name){
    if(!chunk.done){ReadableStreamDefaultReader.prototype.read=read;fs.stoppedInStream=true;ui('download-stop').click()}
    return chunk;
   };
+ }
+ if(id==='score-cache'){
+  const name='.af3-zip-parse-cache.json',skip=ui('score-skip-parsed');
+  assert(!skip.checked&&skip.closest('label').textContent.includes('Skip already parsed ZIPs'),'Skip should be opt-in with a visible label');
+  const run=async(reads,csvs,reused)=>{
+   fs.contentReads=0;fs.commits.length=0;fs.confirms.length=0;fs.scanApproved=false;
+   ui('download-extract').click();assert(skip.disabled,'Skip setting can change during extraction');
+   await waitFor(()=>ui('download-stop').hidden,'Cache run did not finish');
+   assert(!skip.disabled&&fs.contentReads===reads&&fs.commits.length===csvs,'Unexpected reads/commits: '+fs.contentReads+'/'+fs.commits.length+'; '+uiStatus());
+   assert(fs.confirms.length===2&&fs.confirms[1].includes('('+reused+' reused)'),'Wrong reuse count or missing confirmation');
+  };
+  await run(2,7,0);assert(!output.files.has(name),'Opt-out created a cache');
+  const original=await output.files.get('all_scores_all_models.csv').text();
+  skip.checked=true;fs.rejectWrite=true;
+  await run(2,0,0);assert(!output.files.has(name),'Cancelled extraction created a cache');
+  fs.rejectWrite=false;
+  await run(2,7,0);
+  const firstCache=output.files.get(name);
+  assert(firstCache&&fs.confirms[1].includes(name),'Cache was not created or not disclosed');
+  await run(0,7,2);
+  assert(output.files.get(name)===firstCache&&await output.files.get('all_scores_all_models.csv').text()===original,'Cache hit rewrote the cache or changed the report');
+  results.put('folds_one.zip',bytes('two'));
+  await run(1,7,1);
+  assert((await table('all_scores_all_models.csv')).length===9&&await output.files.get('all_scores_all_models.csv').text()!==original,'Mixed run omitted cached rows or kept stale rows');
+  results.files.delete('protein_B__1234.zip');
+  await run(0,5,1);
+  assert((await table('all_scores_all_models.csv')).length===5,'Deleted ZIP still reported');
+  output.put(name,'{broken');fs.denyCache=true;
+  await run(1,5,0);
+  assert(await output.files.get(name).text()==='{broken'&&ui('log-body').textContent.includes('local parse cache was not saved'),'Failed cache write did not preserve the original cache or report the error');
+  fs.denyCache=false;
+  await run(1,5,0);assert(JSON.parse(await output.files.get(name).text()).archives.length===1,'Broken cache was not rebuilt');
+  skip.checked=false;
+  await run(1,5,0);
+  assert(!state.errors.length&&state.transportCalls.length===0,'Unexpected error or website request: '+state.errors.join('; '));
+  parent.postMessage({type:'af3-case-result',result:{passed:true,message:'Unchanged ZIPs skipped; changed, deleted and corrupt-cache cases preserve CSV integrity.'}},location.origin);
+  return;
  }
  const inputBefore=new Map(batch.files),zipBefore=new Map([...results.files].filter(([name])=>name.endsWith('.zip')));
  manifestText=await batch.files.get('manifest.json').text();
@@ -384,7 +422,7 @@ async function table(name){
 </script>'''
 CASE = CASE.replace('__FIXTURES__', json.dumps(FIXTURES))
 SCENARIOS = [
-    'score-progress', 'score-buffered', 'score-reordered', 'score-local-manifest', 'score-local-manifest-invalid', 'score-cleanup-failure', 'score-stop-cleanup-failure', 'score-picker-stop', 'score-reentry', 'score-preview-change', 'score-duplicate-basenames', 'score-standalone', 'score-nested', 'score-unrelated-open', 'score-scan-cancel', 'score-picker-default', 'score-extract', 'score-stored', 'score-flat', 'score-reuse', 'score-reuse-no-picker', 'score-existing', 'score-cancel',
+    'score-cache', 'score-progress', 'score-buffered', 'score-reordered', 'score-local-manifest', 'score-local-manifest-invalid', 'score-cleanup-failure', 'score-stop-cleanup-failure', 'score-picker-stop', 'score-reentry', 'score-preview-change', 'score-duplicate-basenames', 'score-standalone', 'score-nested', 'score-unrelated-open', 'score-scan-cancel', 'score-picker-default', 'score-extract', 'score-stored', 'score-flat', 'score-reuse', 'score-reuse-no-picker', 'score-existing', 'score-cancel',
     'score-picker-cancel', 'score-picker-denied', 'score-no-picker', 'score-no-decompressor',
     'score-missing-results', 'score-bad-manifest', 'score-empty', 'score-corrupt', 'score-crc',
     'score-deflate-crc', 'score-deflate-short', 'score-deflate-long', 'score-deflate-truncated', 'score-deflate-extra', 'score-stop-inflate',
