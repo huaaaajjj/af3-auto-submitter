@@ -94,14 +94,18 @@ emptyHistory.className='loading';emptyHistory.textContent='No jobs found with fi
 function renderHistory(){
  const jobs=visibleHistory();state.page=Math.min(state.page,Math.max(0,Math.ceil(jobs.length/state.pageSize)-1));const body=historyTable.querySelector('tbody');body.replaceChildren();
  for(const job of jobs.slice(state.page*state.pageSize,(state.page+1)*state.pageSize)){
-  const row=document.createElement('tr');if(!state.omitIds)row.dataset.jobId=job.id;row.className='mat-mdc-row';
+  const row=document.createElement('tr');if(!state.omitIds&&!job.hideId)row.dataset.jobId=job.id;row.className='mat-mdc-row';
   const status=document.createElement('td');status.className='mat-column-status';status.textContent=job.status;const checkbox=document.createElement('input');checkbox.type='checkbox';status.append(checkbox);
   const name=document.createElement('td');name.className='mat-column-name';name.textContent=job.name;const date=document.createElement('td');date.className='mat-column-date';date.textContent=job.modified||'2026-11-16 12:00';
   row.append(status,name,date);row.onclick=()=>{state.rowOpens++;if(id==='fasta-presubmit-record')showPrediction(job)};body.append(row);
-  if(id.startsWith('fasta-menu-')){
+  if(id==='fasta-sync-running'&&job.status==='In progress'){
+   status.firstChild.remove();const spinner=document.createElement('mat-progress-spinner');spinner.style.cssText='display:block;width:20px;height:20px';status.append(spinner);
+  }
+  if(id.startsWith('fasta-menu-')||id==='fasta-sync-running'){
    const cell=document.createElement('td');cell.className='mat-column-options';
    const trigger=document.createElement('button');trigger.className='fold-actions';trigger.setAttribute('aria-haspopup','menu');trigger.setAttribute('aria-expanded','false');
    const icon=document.createElement('mat-icon');icon.textContent='more_vert';trigger.append(icon);cell.append(trigger);row.append(cell);
+   if(id==='fasta-sync-running'&&job.status==='In progress')trigger.disabled=true;
    trigger.onclick=event=>{
     event.stopPropagation();
     if(trigger.getAttribute('aria-expanded')==='true'){
@@ -401,6 +405,23 @@ function assertSafe(){assert(state.predictions===0,'Prediction launched');assert
    if(['fasta-menu-stop','fasta-menu-account','fasta-menu-row-change'].includes(id))assert(state.menuCloses===1,'Owned menu was not closed after interruption');
   }
   assert(state.rowOpens===0&&!state.uploads.length&&!state.saves.length,'History identity lookup opened a prediction or uploaded files');
+ }else if(id==='fasta-sync-running'){
+  const dir=await generate(fasta(4));await clickFasta('import');
+  const before=manifest(dir),jobs=before.batches[0].jobs;
+  const [runningWithHiddenId,runningWithUnboundId,runningWithId,completed]=jobs.map(job=>state.history.find(row=>row.name===job.name));
+  for(const row of [runningWithHiddenId,runningWithUnboundId,runningWithId])row.status='In progress';
+  runningWithHiddenId.hideId=completed.hideId=true;completed.status='Completed';
+  jobs[1].jobId=null;dir.files.set('manifest.json',JSON.stringify(before));await restore(dir);
+  filters(['In progress','Completed']);await clickFasta('sync');
+  let after=manifest(dir),records=after.batches[0].jobs;
+  assert(after.lastHistoryCheck?.matched===2&&after.lastHistoryCheck.runningDeferred===2,'Running rows blocked syncing verified jobs: '+ui('fasta-status').textContent);
+  assert(records[0].predictionStatus==='draft'&&records[0].jobId===jobs[0].jobId&&records[1].predictionStatus==='draft'&&!records[1].jobId,'Accepted an unverified running identity or erased a saved ID');
+  assert(records[2].predictionStatus==='in_progress'&&records[3].predictionStatus==='completed'&&after.summary.completed===1,'Verified running/completed rows did not update');
+  assert(state.menuReads===1&&state.menuCloses===1&&/2 running jobs/.test(ui('fasta-status').textContent),'Did not report deferral or used a running row menu');
+  state.history.push({...runningWithUnboundId,id:'old-running-id',hideId:true});
+  runningWithHiddenId.status='Completed';filters(['In progress','Completed']);await clickFasta('sync');
+  after=manifest(dir);assert(after.summary.completed===2&&after.lastHistoryCheck.runningDeferred===1,'A deferred job did not sync after completion');
+  assert(state.rowOpens===0&&state.uploads.length===1&&state.saves.length===1,'History check opened a job or sent another save');
  }else if(id==='fasta-import-streaming'){
   const dir=await generate(fasta(30));await clickFasta('import');
   assert(manifest(dir).importComplete&&manifest(dir).summary.imported===30,'Streaming draft refresh exceeded the inner 8-second page wait: '+ui('fasta-status').textContent);
@@ -857,7 +878,7 @@ function assertSafe(){assert(state.predictions===0,'Prediction launched');assert
 SCENARIOS = [
     'fasta-batch-partial-account', 'fasta-batch-account-retry', 'fasta-batch-three-accounts',
     'fasta-batch-unsaved-account', 'fasta-batch-legacy-attempts', 'fasta-batch-journal-failure', 'fasta-batch-menu-stable', 'fasta-batch-fresh', 'fasta-batch-skip', 'fasta-batch-account', 'fasta-batch-cancel', 'fasta-batch-account-change', 'fasta-batch-zh', 'fasta-batch-same-account', 'fasta-batch-history-invalid',
-    'fasta-menu-identity', 'fasta-menu-stop', 'fasta-menu-account', 'fasta-menu-row-change', 'fasta-menu-foreign', 'fasta-menu-conflict', 'fasta-import-streaming',
+    'fasta-sync-running', 'fasta-menu-identity', 'fasta-menu-stop', 'fasta-menu-account', 'fasta-menu-row-change', 'fasta-menu-foreign', 'fasta-menu-conflict', 'fasta-import-streaming',
     'fasta-boundaries', 'fasta-lines-names', 'fasta-legacy-restore', 'fasta-multichain-import', 'fasta-invalid', 'fasta-local-errors', 'fasta-results-directory',
     'fasta-restore', 'fasta-import-happy', 'fasta-import-tampered', 'fasta-journal-error',
     'fasta-partial', 'fasta-partial-return-timeout', 'fasta-partial-late-duplicate', 'fasta-import-return-timeout', 'fasta-import-return-timeout-zh', 'fasta-unclosed', 'fasta-warning', 'fasta-validation-timeout',

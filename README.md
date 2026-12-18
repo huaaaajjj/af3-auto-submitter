@@ -2,7 +2,7 @@
 
 在 [AlphaFold Server](https://alphafoldserver.com/) 上分批导入 FASTA、提交草稿、重跑失败任务，并把下载的结果 ZIP 汇总为 CSV。脚本通过 Tampermonkey 运行，面板支持中文、英文、日文、韩文、西班牙文和法文。
 
-**[安装或更新 v5.0.17](https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js)** · [图文使用指南](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/) · [版本记录](https://github.com/huaaaajjj/af3-auto-submitter/releases) · [反馈问题](https://github.com/huaaaajjj/af3-auto-submitter/issues)
+**[安装或更新 v5.0.18](https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js)** · [图文使用指南](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/) · [版本记录](https://github.com/huaaaajjj/af3-auto-submitter/releases) · [反馈问题](https://github.com/huaaaajjj/af3-auto-submitter/issues)
 
 本项目基于 [Jiang Siyuan 的 AF3 Auto Submitter](https://github.com/siyuanj/af3-auto-submitter) 开发。感谢原作者开放源码，详见[致谢](#致谢)。
 
@@ -20,7 +20,7 @@
 
 1. 在桌面版 Edge 或 Chrome 中安装 [Tampermonkey](https://www.tampermonkey.net/)，按浏览器提示允许用户脚本运行。
 2. 点击[安装正式版](https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js)，在 Tampermonkey 中确认。只启用一份 AF3 脚本。
-3. 打开 [AlphaFold Server](https://alphafoldserver.com/)，登录并刷新。保留官网英文界面，关闭自动翻译。看到「AF3 自动助手 v5.0.17」后，核对顶部邮箱和官网剩余额度。
+3. 打开 [AlphaFold Server](https://alphafoldserver.com/)，登录并刷新。保留官网英文界面，关闭自动翻译。看到「AF3 自动助手 v5.0.18」后，核对顶部邮箱和官网剩余额度。
 
 **从旧版升级时先备份脚本和脚本数据。** 请保留原条目。如果安装器显示「新安装」，可把完整新版源码粘贴到原脚本编辑器并保存。新建条目可能无法读取原来的账号、备注和额度记录。[查看权限与升级说明](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/#install)
 
@@ -52,7 +52,7 @@ GAVLIPFYWSTCMNQDEKRH
 
 用官网 `Search History` 把列表缩小到目标任务。**官网复选框只用于下载，不能限制提交范围。** 首次建议将「本次数量」改成 `1`，检查账号和额度，再选择对应按钮。
 
-| 面板操作 | v5.0.17 自动选择的 History 标签 |
+| 面板操作 | v5.0.18 自动选择的 History 标签 |
 | --- | --- |
 | 导入草稿、提交草稿 | `Saved draft` |
 | 重跑失败任务 | `Failed` |

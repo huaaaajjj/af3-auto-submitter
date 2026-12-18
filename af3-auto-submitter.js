@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AF3 Auto Submitter (huaaaajjj)
 // @namespace    https://github.com/huaaaajjj/af3-auto-submitter
-// @version      5.0.17
+// @version      5.0.18
 // @description  正式版：FASTA 分批保存与草稿导入、提交确认、按日期勾选官网下载、选择本地 ZIP 文件夹提取指标 CSV。
 // @author       Jiang Siyuan; huaaaajjj
 // @homepageURL  https://github.com/huaaaajjj/af3-auto-submitter
@@ -23,7 +23,7 @@
     'use strict';
 
     // --- 配置 ---
-    const SCRIPT_VERSION = '5.0.17';
+    const SCRIPT_VERSION = '5.0.18';
     // ponytail: keep v3 storage/DOM identifiers for upgrades; public releases use main.
     const CONTAINER_ID = 'af3-dev-panel';
     const PANEL_ROOT_ID = 'af3-dev-panel-root';
@@ -979,10 +979,11 @@
         fastaLogPageSize: 'History scan page size: 100 rows.',
         fastaLogScan: 'History read: {names} names, {rows} rows.',
         fastaLogBatch: 'Batch {index} ({count} jobs): confirmed {confirmed}; duplicate titles resolved {resolved}; unverified {unverified}; status {status}.',
-        fastaLogResult: 'History check result: verified {matched}/{total}; unverified {unverified}.',
+        fastaLogResult: 'History check result: verified {matched}/{total}; unverified {unverified}; running deferred {runningDeferred}.',
         fastaLogSaveSent: 'Draft save sent for batch {index}; verifying history…',
         fastaLogConfirmed: 'Batch {index} import confirmed.',
         fastaLogError: 'Stopped: {detail}',
+        fastaRunningDeferred: '{runningDeferred} running jobs could not be verified by ID; their records were left unchanged.',
         fastaCheckUnverified: '{unverified} same-name records lack evidence of this run saving a draft; import was not confirmed.',
         fastaNoImports: 'No script import records for this run; matching titles alone cannot link history. If not uploaded, use “Import next batch as drafts”. Do not reimport jobs already uploaded manually.',
         fastaOtherAccount: 'No tracked batches belong to this account. Switch to the original import account; other accounts’ job records were not changed.',
@@ -1037,10 +1038,11 @@
         fastaLogPageSize: '历史扫描每页数量：100 个。',
         fastaLogScan: '历史读取完成：{names} 个名称，共 {rows} 行。',
         fastaLogBatch: '第 {index} 批（{count} 个）：已确认 {confirmed}；同名消歧 {resolved}；未确认 {unverified}；状态 {status}。',
-        fastaLogResult: '核对结果：确认 {matched}/{total}；未确认 {unverified}。',
+        fastaLogResult: '核对结果：确认 {matched}/{total}；未确认 {unverified}；暂缓核对运行中任务 {runningDeferred}。',
         fastaLogSaveSent: '第 {index} 批已发送草稿保存，正在核对历史…',
         fastaLogConfirmed: '第 {index} 批已确认导入。',
         fastaLogError: '已停止：{detail}',
+        fastaRunningDeferred: '{runningDeferred} 个运行中的任务暂无法通过 ID 核实，已保留原记录。',
         fastaCheckUnverified: '{unverified} 条同名记录缺少本次草稿保存证据，未确认导入。',
         fastaNoImports: '本清单尚无脚本导入记录，无法仅凭同名历史自动关联。未上传时请用“导入下一批为草稿”；若已手动上传，请勿重复导入。',
         fastaOtherAccount: '当前账号没有对应的跟踪批次，请切换到原导入账号核对；未更改其他账号的任务记录。',
@@ -1255,7 +1257,8 @@
                 const status = /check_circle|completed|succeeded/.test(statusText) ? 'completed' : /\berror\b|failed/.test(statusText) ? 'failed' :
                     (/progress_activity|in progress|pending/.test(statusText) || cell?.querySelector('mat-spinner, mat-progress-spinner')) ? 'in_progress' : /edit_document|saved draft/.test(statusText) ? 'draft' :
                     selected.length === 1 ? ({ 'saved draft': 'draft', 'completed': 'completed', 'failed': 'failed', 'in progress': 'in_progress' })[selected[0]] : 'unknown';
-                if (!job.id && trackedNames.has(job.name) && ['completed', 'failed', 'in_progress'].includes(status)) {
+                // In-progress rows can have no usable result menu. Keep them for name disambiguation.
+                if (!job.id && trackedNames.has(job.name) && (status === 'completed' || status === 'failed')) {
                     openedMenu = true;
                     job = await resolveDownloadJob(job, fastaCheck);
                     if (!job.id) throw new Error(t('fastaIdentity'));
@@ -1458,7 +1461,7 @@
 
     function reconcileFastaHistory(found, account) {
         const now = new Date().toISOString();
-        const result = { matched: 0, total: 0, unverified: 0 };
+        const result = { matched: 0, total: 0, unverified: 0, runningDeferred: 0 };
         for (const batch of fastaAccountBatches(fastaState.manifest, account)) {
             result.total += batch.jobs.length;
             const confirmedBefore = batch.jobs.filter(job => job.importStatus === 'confirmed').length;
@@ -1478,7 +1481,10 @@
                     const recent = Number.isFinite(evidenceAt) ? matches.filter(item =>
                         item.status !== 'draft' && Date.parse(item.modified) >= evidenceAt - 10 * 60 * 1000) : [];
                     const candidates = bound.length === 1 ? bound : recent.length === 1 ? recent : [];
-                    if (candidates.length !== 1) throw new Error(t('fastaExisting'));
+                    if (candidates.length !== 1) {
+                        if (matches.every(item => item.status === 'in_progress')) { result.runningDeferred++; continue; }
+                        throw new Error(t('fastaExisting'));
+                    }
                     match = candidates[0];
                     resolved++;
                 }
@@ -1491,8 +1497,9 @@
                 if (job.importStatus !== 'confirmed' && !draftEvidence && !submitEvidence) {
                     result.unverified++; continue;
                 }
-                if (fastaState.manifest.settings.sequenceFormat === 'protein-lines' && match.status !== 'draft' && !submitEvidence &&
-                    (!job.jobId || !match.jobId)) throw new Error(t('fastaIdentity'));
+                const missingBoundId = fastaState.manifest.settings.sequenceFormat === 'protein-lines' && !submitEvidence && (!job.jobId || !match.jobId);
+                if (match.status === 'in_progress' && (!match.jobId || missingBoundId)) { result.runningDeferred++; continue; }
+                if (match.status !== 'draft' && missingBoundId) throw new Error(t('fastaIdentity'));
                 if (job.jobId && match.jobId && job.jobId !== match.jobId) throw new Error(t('fastaChanged'));
                 result.matched++;
                 job.importStatus = 'confirmed'; job.importedAt ||= now; job.lastSeenAt = now; job.modified = match.modified;
@@ -1562,6 +1569,7 @@
                 await persistFastaManifest();
                 fastaState.message = result.total ? t('fastaChecked', result) + (result.unverified ? ' ' + t('fastaCheckUnverified', result) : '') :
                     t(fastaState.manifest.batches.some(item => item.account) ? 'fastaOtherAccount' : 'fastaNoImports');
+                if (result.runningDeferred) fastaState.message += ' ' + t('fastaRunningDeferred', result);
                 addLog(t('fastaLogResult', result));
                 return;
             }
