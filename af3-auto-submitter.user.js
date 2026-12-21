@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AF3 Auto Submitter (huaaaajjj)
 // @namespace    https://github.com/huaaaajjj/af3-auto-submitter
-// @version      5.0.18
+// @version      5.0.19
 // @description  正式版：FASTA 分批保存与草稿导入、提交确认、按日期勾选官网下载、选择本地 ZIP 文件夹提取指标 CSV。
 // @author       Jiang Siyuan; huaaaajjj
 // @homepageURL  https://github.com/huaaaajjj/af3-auto-submitter
@@ -23,7 +23,7 @@
     'use strict';
 
     // --- 配置 ---
-    const SCRIPT_VERSION = '5.0.18';
+    const SCRIPT_VERSION = '5.0.19';
     // ponytail: keep v3 storage/DOM identifiers for upgrades; public releases use main.
     const CONTAINER_ID = 'af3-dev-panel';
     const PANEL_ROOT_ID = 'af3-dev-panel-root';
@@ -992,6 +992,9 @@
         fastaChooseFile: 'Choose a non-empty UTF-8 FASTA file (up to 50 MiB).', fastaInvalid: 'FASTA record / line {record}: {reason}',
         fastaSequence: 'Use only the 20 standard amino acids. Gaps, *, ambiguous letters and chain separators are not silently removed.',
         fastaLength: 'Each job needs at least one protein chain; each chain ≤ 2700 residues and all chains together ≤ 3000.',
+        fastaShortChainWarning: 'Found {jobs} job(s) containing {chains} protein chain(s) shorter than 4 residues. AlphaFold Server cannot start predictions for these jobs.\n\nChoose OK to ignore this warning and generate the files anyway. These jobs will be skipped when you submit predictions, with the reason shown in the run summary. Choose Cancel to write nothing.',
+        fastaShortChainCancelled: 'Generation cancelled because one or more protein chains are shorter than 4 residues. No files were written.',
+        fastaShortChainSkipReason: 'At least one protein chain is shorter than AlphaFold Server\'s 4-residue minimum (chain lengths: {lengths}).',
         fastaDirectory: 'Choose the batch folder containing manifest.json. Missing, changed or unsupported files cannot be resumed.',
         fastaJournalChanged: 'Another page changed or is writing this manifest. Reopen the folder and check history; the newer journal was not overwritten.',
         fastaManifestLimit: 'The tracking manifest exceeds 50 MiB or 10,000 batches. Use a smaller input; unsupported runs are not written.',
@@ -1015,6 +1018,8 @@
         fastaChanged: 'A saved batch file or manifest is invalid/changed. Generate a new run instead of importing mismatched files.',
         fastaInputChanged: 'Input changed. Generate and save a new run or reopen its batch folder before importing.',
         fastaSummary: 'Protein jobs {count}; batches {batches}; first job chain lengths {lengths}.',
+        draftShortChainSkipped: 'Skipped {name}: {reason}',
+        draftAllRemainingShort: 'All remaining visible drafts have protein chains shorter than 4 residues. They were skipped; change History page to process other drafts.',
     };
     Object.assign(I18N.en, fastaEnglish);
     for (const lang of Object.keys(I18N)) if (lang !== 'en') Object.assign(I18N[lang], fastaEnglish);
@@ -1075,6 +1080,14 @@
         fastaInputChanged: '输入已改变；请生成保存新批次，或重新打开原批次文件夹后再导入。',
         fastaSummary: '蛋白任务 {count} 个，批次 {batches}；首条任务各链长度：{lengths}。',
     });
+    Object.assign(I18N.zh, {
+        fastaShortChainWarning: '\u68c0\u6d4b\u5230 {jobs} \u4e2a\u4efb\u52a1\u4e2d\u6709 {chains} \u6761\u86cb\u767d\u94fe\u77ed\u4e8e 4 \u4e2a\u6c28\u57fa\u9178\u3002AlphaFold Server \u65e0\u6cd5\u5f00\u59cb\u9884\u6d4b\u8fd9\u4e9b\u4efb\u52a1\u3002\n\n\u9009\u62e9\u201c\u786e\u5b9a\u201d\u53ef\u5ffd\u7565\u8b66\u544a\u5e76\u7ee7\u7eed\u751f\u6210\u6587\u4ef6\uff1b\u6700\u7ec8\u63d0\u4ea4\u9884\u6d4b\u65f6\uff0c\u8fd9\u4e9b\u4efb\u52a1\u4f1a\u88ab\u8df3\u8fc7\u5e76\u8bf4\u660e\u539f\u56e0\u3002\u9009\u62e9\u201c\u53d6\u6d88\u201d\u5219\u4e0d\u751f\u6210\u6587\u4ef6\u3002',
+        fastaShortChainCancelled: '\u751f\u6210\u5df2\u53d6\u6d88\uff1a\u5b58\u5728\u77ed\u4e8e 4 \u4e2a\u6c28\u57fa\u9178\u7684\u86cb\u767d\u94fe\uff0c\u672a\u5199\u5165\u6587\u4ef6\u3002',
+        fastaShortChainSkipReason: '\u5b58\u5728\u77ed\u4e8e AlphaFold Server \u6700\u4f4e\u8981\u6c42 4 \u4e2a\u6c28\u57fa\u9178\u7684\u86cb\u767d\u94fe\uff08\u957f\u5ea6\uff1a{lengths}\uff09\u3002',
+        draftShortChainSkipped: '\u5df2\u8df3\u8fc7 {name}\uff1a{reason}',
+        draftAllRemainingShort: '\u5f53\u524d\u9875\u5269\u4f59\u53ef\u89c1\u8349\u7a3f\u90fd\u6709\u5c11\u4e8e 4 \u4e2a\u6c28\u57fa\u9178\u7684\u86cb\u767d\u94fe\uff0c\u5df2\u8df3\u8fc7\uff1b\u5207\u6362 History \u9875\u9762\u540e\u53ef\u7ee7\u7eed\u5904\u7406\u5176\u4ed6\u8349\u7a3f\u3002',
+    });
+
     const FASTA_IMPORT_TIMEOUT = 60000;
     const FASTA_FILE_LIMIT = 50 * 1024 * 1024;
     const FASTA_MANIFEST_LIMIT = 50 * 1024 * 1024;
@@ -1320,6 +1333,15 @@
             const text = new TextDecoder('utf-8', { fatal: true }).decode(sourceBytes);
             const records = parseFasta(text);
             fastaCheck();
+            const shortChainJobs = records.filter(record => record.chains.some(chain => chain.length < 4));
+            if (shortChainJobs.length) {
+                const shortChainCount = shortChainJobs.reduce((count, record) => count + record.chains.filter(chain => chain.length < 4).length, 0);
+                if (!confirm(t('fastaShortChainWarning', { jobs: shortChainJobs.length, chains: shortChainCount }))) {
+                    fastaState.message = t('fastaShortChainCancelled');
+                    addLog(fastaState.message, 'warn');
+                    return;
+                }
+            }
             const runId = new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '_' + crypto.randomUUID().replace(/-/g, '').slice(0, 8);
             const folder = 'af3_' + runId;
             const stem = (file.name.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 60) || 'input');
@@ -5113,27 +5135,47 @@
         setRunningState(true);
         let finalStatus = 'completed';
         let finalMessage = '';
+        const skippedDraftIdentities = new Set();
+        let progressIndex = 0;
         try {
-            for (let i = 1; i <= maxJobs; i++) {
+            while (runProgress.success < maxJobs) {
                 await waitIfPaused();
-                setProgressCurrent(i);
-                updateBtnText(`${i} / ${maxJobs}`);
+                progressIndex++;
+                const displayIndex = Math.min(progressIndex, maxJobs);
+                setProgressCurrent(displayIndex);
+                updateBtnText(`${displayIndex} / ${maxJobs}`);
                 if (getSelectedHistoryStatuses().join() !== 'saved draft') throw new Error(t('historyFiltersChanged'));
                 const rows = getRows();
-                addLog(t('draftProgress', { current: i, total: maxJobs, rows: rows.length }));
+                addLog(t('draftProgress', { current: displayIndex, total: maxJobs, rows: rows.length }));
                 if (rows.length === 0) {
                     finalMessage = t('listEmptyDetail');
                     addLog(t('listEmptyLog'), 'warn');
                     break;
                 }
-                const taskLabel = getTaskLabel(rows[0], `Draft ${i}`);
-                const draftIdentity = getDraftIdentity(rows[0]);
-                addLog(t('submissionLogTarget', { index: i, name: taskLabel }), 'debug');
+                const row = rows.find(candidate => !skippedDraftIdentities.has(getDraftIdentity(candidate)));
+                if (!row) {
+                    finalMessage = t('draftAllRemainingShort');
+                    addLog(finalMessage, 'warn');
+                    break;
+                }
+                const taskLabel = getTaskLabel(row, `Draft ${progressIndex}`);
+                const draftIdentity = getDraftIdentity(row);
+                addLog(t('submissionLogTarget', { index: progressIndex, name: taskLabel }), 'debug');
+
+                const trackedJob = trackedFastaJob(draftIdentity);
+                const shortChainLengths = (trackedJob?.chainLengths || []).filter(length => Number.isInteger(length) && length < 4);
+                if (shortChainLengths.length) {
+                    skippedDraftIdentities.add(draftIdentity);
+                    const reason = t('fastaShortChainSkipReason', { lengths: shortChainLengths.join(', ') });
+                    addLog(t('draftShortChainSkipped', { name: taskLabel, reason }), 'warn');
+                    recordProgressResult('skipped', { label: taskLabel, reason });
+                    continue;
+                }
 
                 if (visiblePreviews().length) throw new Error(t('submissionNotReady'));
-                simulateClick(rows[0], 'rgba(0,0,255,0.2)');
+                simulateClick(row, 'rgba(0,0,255,0.2)');
                 await submitAndConfirm(draftIdentity);
-                addLog(t('draftDone', { index: i }));
+                addLog(t('draftDone', { index: progressIndex }));
                 recordProgressResult('success');
                 await recordFastaSubmission(draftIdentity);
                 await waitForDraftRemoval(draftIdentity);

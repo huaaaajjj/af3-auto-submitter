@@ -44,11 +44,11 @@ const ui=name=>document.getElementById('af3-dev-panel')?.shadowRoot?.getElementB
 const assert=(value,message)=>{if(!value)throw Error(message)};
 async function until(read,label,timeout=16000){const end=Date.now()+timeout;while(Date.now()<end){if(read())return;await pause(25)}throw Error('Timed out: '+label+'; '+ui('fasta-status')?.textContent)}
 const state={history:[],page:0,pageSize:10,sizeChanges:[],pageMoves:[],uploads:[],saves:[],validations:0,closed:0,pickers:0,commits:[],aborts:0,
-    confirms:[],confirmValue:true,behavior:'success',nativeSaved:0,rowOpens:0,predictions:0,errors:[],transports:[],writeError:'',pickerMode:'normal',pageDelay:90};
+    confirms:[],confirmValue:true,behavior:'success',nativeSaved:0,rowOpens:0,predictions:0,alerts:[],errors:[],transports:[],writeError:'',pickerMode:'normal',pageDelay:90};
 window.addEventListener('error',event=>state.errors.push(event.message));
 window.addEventListener('unhandledrejection',event=>state.errors.push(String(event.reason)));
 window.confirm=message=>{state.confirms.push(String(message));if(/^(Upload batch|Reimport batch|再次导入第)/.test(String(message)))state.uploadAuthorized=state.confirmValue;if(state.changeOnConfirm)window.WIZ_global_data.oPEP7c='other@example.com';return state.confirmValue};
-window.alert=()=>{};
+window.alert=message=>state.alerts.push(String(message));
 for(const name of ['fetch','GM_xmlhttpRequest','GM_download'])window[name]=()=>{state.transports.push(name);throw Error('Unexpected transport '+name)};
 XMLHttpRequest.prototype.open=function(){state.transports.push('XHR');throw Error('Unexpected XHR')};
 navigator.sendBeacon=()=>{state.transports.push('beacon');throw Error('Unexpected beacon')};
@@ -97,7 +97,7 @@ function renderHistory(){
   const row=document.createElement('tr');if(!state.omitIds&&!job.hideId)row.dataset.jobId=job.id;row.className='mat-mdc-row';
   const status=document.createElement('td');status.className='mat-column-status';status.textContent=job.status;const checkbox=document.createElement('input');checkbox.type='checkbox';status.append(checkbox);
   const name=document.createElement('td');name.className='mat-column-name';name.textContent=job.name;const date=document.createElement('td');date.className='mat-column-date';date.textContent=job.modified||'2026-11-16 12:00';
-  row.append(status,name,date);row.onclick=()=>{state.rowOpens++;if(id==='fasta-presubmit-record')showPrediction(job)};body.append(row);
+  row.append(status,name,date);row.onclick=()=>{state.rowOpens++;if(['fasta-presubmit-record','fasta-short-chain-submission'].includes(id))showPrediction(job)};body.append(row);
   if(id==='fasta-sync-running'&&job.status==='In progress'){
    status.firstChild.remove();const spinner=document.createElement('mat-progress-spinner');spinner.style.cssText='display:block;width:20px;height:20px';status.append(spinner);
   }
@@ -158,7 +158,7 @@ function showPrediction(job){
   const name=document.createElement('div');name.className='name';const input=document.createElement('input');input.value=job.name;name.append(input);
   const quota=document.createElement('p');quota.textContent='Remaining jobs: 30';
   const confirm=document.createElement('button');confirm.textContent='Confirm and submit job';
-  confirm.onclick=()=>{state.predictions++;const notice=document.createElement('mat-snack-bar-container');notice.textContent='Job successfully launched.';document.getElementById('notices').append(notice);dialog.remove()};
+  confirm.onclick=()=>{state.predictions++;const notice=document.createElement('mat-snack-bar-container');notice.textContent='Job successfully launched.';document.getElementById('notices').append(notice);if(id==='fasta-short-chain-submission'){state.history=state.history.filter(row=>row.name!==job.name);renderHistory()}dialog.remove()};
   dialog.append(name,quota,confirm);document.getElementById('overlay').append(dialog);
  };request.append(next);
 }
@@ -291,7 +291,7 @@ async function restore(dir){chosenDir=dir;await clickFasta('restore')}
 function syntheticClick(node){node.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}
 function noCompletion(dir){const m=manifest(dir);assert(!m.importComplete&&!m.predictionComplete&&!m.predictionFinished,'Unconfirmed operation marked all complete');return m}
 async function assertNoRetry(uploadCount,saveCount){await pause(1500);assert(state.uploads.length===uploadCount&&state.saves.length===saveCount,'Unconfirmed operation automatically retried')}
-function assertSafe(){assert(state.predictions===0,'Prediction launched');assert(state.transports.length===0,'Unexpected transport '+state.transports);assert(!state.errors.length,state.errors.join('; '));assert(state.uploads.every(upload=>upload.saveClicks<=1),'Multiple draft-save clicks')}
+function assertSafe(){assert(state.predictions===(id==='fasta-short-chain-submission'?1:0),'Unexpected prediction count: '+state.predictions);assert(state.transports.length===0,'Unexpected transport '+state.transports);assert(!state.errors.length,state.errors.join('; '));assert(state.uploads.every(upload=>upload.saveClicks<=1),'Multiple draft-save clicks')}
 (async()=>{
  const script=document.createElement('script');script.src='/script.js';await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=()=>reject(Error('Userscript load failed'));document.head.append(script)});
  await until(()=>ui('fasta-section'),'FASTA panel');assert(!ui('fasta-mode')&&!ui('fasta-tail'),'Protein layout and tail controls must be removed');
@@ -426,6 +426,49 @@ function assertSafe(){assert(state.predictions===0,'Prediction launched');assert
   const dir=await generate(fasta(30));await clickFasta('import');
   assert(manifest(dir).importComplete&&manifest(dir).summary.imported===30,'Streaming draft refresh exceeded the inner 8-second page wait: '+ui('fasta-status').textContent);
   assert(state.uploads.length===1&&state.saves.length===1&&state.nativeSaved===30,'Streaming verification retried the upload or draft save');
+ }else if(id==='fasta-short-chain-warning'){
+  const text='>short_chain\nACD\n',dir=await generate(text),m=await checkFiles(dir,text,1);
+  assert(state.confirms.length===1,'Short-chain input did not trigger exactly one warning');
+  assert(/shorter than 4|below.*4|4 residues/i.test(state.confirms[0])&&/skip|skipped/i.test(state.confirms[0]),'Warning did not explain the 4-residue limit and later submission skip');
+  assert(m.batches[0].jobs[0].chainLengths.join(',')==='3','Short chain length was not retained in the manifest');
+  assert(JSON.parse(dir.files.get(m.batches[0].jsonFile))[0].sequences[0].proteinChain.sequence==='ACD','Ignoring the warning did not preserve the short chain in JSON');
+ }else if(id==='fasta-short-chain-cancel'){
+  state.confirmValue=false;const beforeDirs=parentDir.directories.size,beforeCommits=state.commits.length;
+  choose('>short_chain\nA\n');await clickFasta('generate');
+  assert(state.confirms.length===1&&/shorter than 4|below.*4|4 residues/i.test(state.confirms[0]),'Short-chain warning was not shown before cancellation');
+  assert(parentDir.directories.size===beforeDirs&&state.commits.length===beforeCommits&&ui('fasta-import').disabled,'Cancelling short-chain warning wrote files or enabled import');
+  assert(/cancel/i.test(ui('fasta-status').textContent),'Short-chain cancellation was not reported');
+ }else if(id==='fasta-short-chain-boundary'){
+  const text='>minimum_chain\nACDE\n',dir=await generate(text);await checkFiles(dir,text,1);
+  assert(state.confirms.length===0,'A chain of exactly four residues was incorrectly warned');
+ }else if(id==='fasta-short-chain-submission'){
+  const dir=await generate('>short_chain\nACD\n');await clickFasta('import');const tracked=manifest(dir).batches[0].jobs[0];
+  state.history=state.history.filter(job=>job.name===tracked.name);
+  state.history.push({name:'valid_untracked',id:'fixture-valid-untracked',status:'Saved draft',account:owner});renderHistory();
+  filters(['Saved draft']);await until(()=>!ui('v20-btn').disabled,'Mixed tracked draft ready');
+  ui('v20-count').value='1';ui('v20-btn').click();await until(()=>!ui('stop-btn').disabled,'Mixed draft submission started');
+  await until(()=>state.alerts.length===1,'Mixed draft submission summary');
+  const summary=state.alerts[0];
+  assert(state.rowOpens===1&&state.predictions===1,'Short tracked draft opened/submitted, or following valid draft was not submitted');
+  assert(summary.includes('short_chain')&&/shorter than.*4|minimum.*4|4 residues/i.test(summary)&&/skipped/i.test(summary),'Skip summary omitted the short-chain job or reason');
+  assert(!manifest(dir).batches[0].jobs[0].submittedAt,'Skipped short-chain task was marked as submitted');
+  assert(state.history.some(job=>job.name==='short_chain')&&!state.history.some(job=>job.name==='valid_untracked'),'Skipped row was removed, or valid row was not submitted');
+ }else if(id==='fasta-short-chain-all-skipped'){
+  const dir=await generate('>short_complex\nACDE\nAC\nA\n>short_single\nACD\n');
+  assert(/2 job.*3 protein chain/.test(state.confirms[0]),'Warning did not distinguish affected jobs from short chains');
+  await clickFasta('import');
+  const tracked=manifest(dir).batches[0].jobs;
+  assert(tracked.length===2&&tracked.every(job=>job.importStatus==='confirmed'),'Both synthetic drafts must be tracked before submission');
+  const names=tracked.map(job=>job.name);
+  state.history=state.history.filter(job=>names.includes(job.name));filters(['Saved draft']);
+  await until(()=>!ui('v20-btn').disabled,'All-short draft page ready');
+  ui('v20-count').value='1';ui('v20-btn').click();
+  await until(()=>state.alerts.length===1,'All-short draft submission summary');
+  const summary=state.alerts[0];
+  assert(state.rowOpens===0&&state.predictions===0,'Opened or submitted a short-chain draft');
+  assert(/Skipped:\s*2\b/.test(summary)&&names.every(name=>summary.includes(name))&&summary.includes('4-residue minimum'),'Missing short-chain skip details: '+summary);
+  assert(summary.includes('change History page')&&!ui('v20-btn').disabled,'All-short page did not end cleanly with a navigation hint');
+  assert(state.history.length===2&&manifest(dir).batches[0].jobs.every(job=>!job.submittedAt),'Skipped tasks were removed or marked submitted');
  }else if(id==='fasta-boundaries'){
   for(const count of [1,30,31,60,61]){const text=fasta(count);const dir=await generate(text);const m=await checkFiles(dir,text,count);assert(m.batches.map(batch=>batch.jobs.length).join(',')===Array.from({length:Math.ceil(count/30)},(_,i)=>Math.min(30,count-i*30)).join(','),'Boundary batch sizes wrong')}
   assert(state.uploads.length===0&&state.saves.length===0&&state.confirms.length===0,'Local generation uploaded data');
@@ -870,12 +913,13 @@ function assertSafe(){assert(state.predictions===0,'Prediction launched');assert
   filters(['Saved draft']);for(const row of state.history)row.status='Saved draft';renderHistory();await until(()=>!ui('v20-btn').disabled,'Draft submit control ready');ui('v20-count').value='1';ui('v20-btn').click();await until(()=>!ui('stop-btn').disabled,'Submission busy');
   assert(ui('fasta-generate').disabled&&ui('fasta-sync').disabled,'Submission did not exclude FASTA');syntheticClick(ui('fasta-generate'));syntheticClick(ui('fasta-sync'));ui('stop-btn').click();await until(()=>ui('stop-btn').disabled,'Stopped submission');assert(state.pickers===pickers&&state.saves.length===1,'FASTA ran during submission');
  }else throw Error('Unknown case '+id);
- assertSafe();parent.postMessage({type:'af3-case-result',result:{passed:true,message:'committed files='+state.commits.length+', native uploads='+state.uploads.length+', draft saves='+state.saves.length+', predictions=0'}},location.origin);
+ assertSafe();parent.postMessage({type:'af3-case-result',result:{passed:true,message:'committed files='+state.commits.length+', native uploads='+state.uploads.length+', draft saves='+state.saves.length+', predictions='+state.predictions}},location.origin);
 })().catch(error=>parent.postMessage({type:'af3-case-result',result:{passed:false,message:error.message+'; status='+ui('fasta-status')?.textContent}},location.origin));
 </script>'''
 
 
 SCENARIOS = [
+    'fasta-short-chain-warning', 'fasta-short-chain-cancel', 'fasta-short-chain-boundary', 'fasta-short-chain-submission', 'fasta-short-chain-all-skipped',
     'fasta-batch-partial-account', 'fasta-batch-account-retry', 'fasta-batch-three-accounts',
     'fasta-batch-unsaved-account', 'fasta-batch-legacy-attempts', 'fasta-batch-journal-failure', 'fasta-batch-menu-stable', 'fasta-batch-fresh', 'fasta-batch-skip', 'fasta-batch-account', 'fasta-batch-cancel', 'fasta-batch-account-change', 'fasta-batch-zh', 'fasta-batch-same-account', 'fasta-batch-history-invalid',
     'fasta-sync-running', 'fasta-menu-identity', 'fasta-menu-stop', 'fasta-menu-account', 'fasta-menu-row-change', 'fasta-menu-foreign', 'fasta-menu-conflict', 'fasta-import-streaming',

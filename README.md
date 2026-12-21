@@ -2,7 +2,7 @@
 
 在 [AlphaFold Server](https://alphafoldserver.com/) 上分批导入 FASTA、提交草稿、重跑失败任务，并把下载的结果 ZIP 汇总为 CSV。脚本通过 Tampermonkey 运行，面板支持中文、英文、日文、韩文、西班牙文和法文。
 
-**[安装或更新 v5.0.18](https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js)** · [图文使用指南](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/) · [版本记录](https://github.com/huaaaajjj/af3-auto-submitter/releases) · [反馈问题](https://github.com/huaaaajjj/af3-auto-submitter/issues)
+**[安装或更新 v5.0.19](https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js)** · [图文使用指南](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/) · [版本记录](https://github.com/huaaaajjj/af3-auto-submitter/releases) · [反馈问题](https://github.com/huaaaajjj/af3-auto-submitter/issues)
 
 本项目基于 [Jiang Siyuan 的 AF3 Auto Submitter](https://github.com/siyuanj/af3-auto-submitter) 开发。感谢原作者开放源码，详见[致谢](#致谢)。
 
@@ -20,7 +20,7 @@
 
 1. 在桌面版 Edge 或 Chrome 中安装 [Tampermonkey](https://www.tampermonkey.net/)，按浏览器提示允许用户脚本运行。
 2. 点击[安装正式版](https://raw.githubusercontent.com/huaaaajjj/af3-auto-submitter/main/af3-auto-submitter.user.js)，在 Tampermonkey 中确认。只启用一份 AF3 脚本。
-3. 打开 [AlphaFold Server](https://alphafoldserver.com/)，登录并刷新。保留官网英文界面，关闭自动翻译。看到「AF3 自动助手 v5.0.18」后，核对顶部邮箱和官网剩余额度。
+3. 打开 [AlphaFold Server](https://alphafoldserver.com/)，登录并刷新。保留官网英文界面，关闭自动翻译。看到「AF3 自动助手 v5.0.19」后，核对顶部邮箱和官网剩余额度。
 
 **从旧版升级时先备份脚本和脚本数据。** 请保留原条目。如果安装器显示「新安装」，可把完整新版源码粘贴到原脚本编辑器并保存。新建条目可能无法读取原来的账号、备注和额度记录。[查看权限与升级说明](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/#install)
 
@@ -39,6 +39,8 @@ GAVLIPFYWSTCMNQDEKRH
 
 每个 `>名称` 开始一个任务，标题下每个非空序列行代表一条蛋白链。示例会生成 **2 个单链任务**。如果把两行序列放在同一标题下，就会得到 **1 个双链任务**。同一条长链请写在一行，避免折行后被拆成多条链。
 
+脚本会在生成前检查 AlphaFold Server 的蛋白链下限：少于 4 个氨基酸的链会弹出提醒。选择取消不会写入文件；选择继续会保留 JSON。提交预测时，请打开对应批次目录并使用导入时的账号；脚本会跳过清单中匹配的含短链草稿，并在汇总和日志中说明原因。每链最多 2700 个残基，每个任务合计最多 3000 个残基；每批最多 30 个任务。
+
 ### 2. 生成批次，按需保存草稿
 
 1. 在「FASTA 分批导入」选择文件，点击 **生成并选择保存目录**，授权一个父目录。脚本在本地创建 `af3_…/` 子目录，每批最多 30 个任务。用上面的示例应看到「生成 2，已导入 0」。
@@ -52,7 +54,7 @@ GAVLIPFYWSTCMNQDEKRH
 
 用官网 `Search History` 把列表缩小到目标任务。**官网复选框只用于下载，不能限制提交范围。** 首次建议将「本次数量」改成 `1`，检查账号和额度，再选择对应按钮。
 
-| 面板操作 | v5.0.18 自动选择的 History 标签 |
+| 面板操作 | v5.0.19 自动选择的 History 标签 |
 | --- | --- |
 | 导入草稿、提交草稿 | `Saved draft` |
 | 重跑失败任务 | `Failed` |

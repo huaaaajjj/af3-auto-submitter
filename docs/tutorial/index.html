@@ -36,7 +36,7 @@
     </nav>
     <article>
       <header id="daily" class="guide-intro">
-        <a class="version" href="https://github.com/huaaaajjj/af3-auto-submitter/releases">AF3 自动助手 · v5.0.18</a>
+        <a class="version" href="https://github.com/huaaaajjj/af3-auto-submitter/releases">AF3 自动助手 · v5.0.19</a>
         <h1>从 FASTA 到结果汇总</h1>
         <p class="intro">第一次使用时，先用示例文件生成本地批次，检查文件和任务数。这一步无需上传序列。</p>
         <p>已有官网草稿可直接看<a href="#submit">提交与重跑</a>。上次中断了，就从<a href="#resume">恢复进度</a>继续。已下载结果可直接<a href="#csv">提取 CSV</a>。</p>
@@ -72,7 +72,7 @@ ACDEFGHIKLMNPQRSTVWY
 GAVLIPFYWSTCMNQDEKRH</code></pre>
           </div>
         </div>
-        <p>用 UTF-8 纯文本保存。只接受 20 种标准氨基酸字母，大小写均可。每链最多 2700 个残基，每个任务合计最多 3000 个。空标题、缺口、<code>*</code> 或不明确的字母都会阻止生成。</p>
+        <p>用 UTF-8 纯文本保存。只接受 20 种标准氨基酸字母，大小写均可。每链最多 2700 个残基，每个任务合计最多 3000 个。少于 4 个氨基酸的链会在生成前提醒：取消不写文件，继续则保留 JSON。提交时，打开对应批次目录并使用导入时的账号，脚本会跳过清单中匹配的含短链草稿，并在汇总和日志中写明原因。空标题、缺口、<code>*</code> 或不明确的字母都会阻止生成。</p>
         <div class="illustrated">
           <div>
             <h3>用示例检查本地输出</h3>

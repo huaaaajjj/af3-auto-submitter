@@ -4,6 +4,7 @@ All pages and script bytes come from a loopback server. No real AlphaFold site,
 existing profile, login, quota, or installed browser extension is used. Real
 timers are intentional: Web Locks and browser processes do not share virtual
 time. AF_TEST_CASES can select comma-separated scenario IDs for diagnosis.
+AF_TEST_SERVER_ONLY=1 serves the fixtures for an externally opened browser.
 AF_TEST_UPSTREAM=1 runs upstream/main, for proving the regressions fail even
 after the local repair has been committed.
 """
@@ -915,14 +916,16 @@ def main():
     if not scenarios or set(scenarios) - set(SCENARIOS):
         raise SystemExit('Unknown or empty AF_TEST_CASES selection.')
     page = PAGE.replace('__SCENARIOS__', json.dumps(scenarios)).encode('utf-8')
-    candidates = [
-        Path(os.environ.get('PROGRAMFILES(X86)', 'C:/Program Files (x86)')) / 'Microsoft/Edge/Application/msedge.exe',
-        Path(os.environ.get('PROGRAMFILES', 'C:/Program Files')) / 'Google/Chrome/Application/chrome.exe',
-    ]
-    browser = os.environ.get('AF_TEST_BROWSER') or next((str(path) for path in candidates if path.is_file()), None)
-    browser = browser or shutil.which('chromium') or shutil.which('google-chrome')
-    if not browser:
-        raise SystemExit('Install Edge / Chrome / Chromium, or set AF_TEST_BROWSER.')
+    server_only = os.environ.get('AF_TEST_SERVER_ONLY') == '1'
+    if not server_only:
+        candidates = [
+            Path(os.environ.get('PROGRAMFILES(X86)', 'C:/Program Files (x86)')) / 'Microsoft/Edge/Application/msedge.exe',
+            Path(os.environ.get('PROGRAMFILES', 'C:/Program Files')) / 'Google/Chrome/Application/chrome.exe',
+        ]
+        browser = os.environ.get('AF_TEST_BROWSER') or next((str(path) for path in candidates if path.is_file()), None)
+        browser = browser or shutil.which('chromium') or shutil.which('google-chrome')
+        if not browser:
+            raise SystemExit('Install Edge / Chrome / Chromium, or set AF_TEST_BROWSER.')
     finished = threading.Event()
     state = {'report': [], 'stage': 'browser startup', 'passed': False}
 
@@ -966,6 +969,16 @@ def main():
     server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
+        if server_only:
+            print(f'EGO test server: http://127.0.0.1:{server.server_port}/', flush=True)
+            deadline = time.monotonic() + max(300, 12 * len(scenarios))
+            while not finished.wait(0.25):
+                if time.monotonic() >= deadline:
+                    break
+            print('\n'.join(state['report']), flush=True)
+            if not finished.is_set() or state.get('passed') is not True:
+                raise SystemExit(f"Self-check failed or did not finish at: {state['stage']}")
+            return
         with tempfile.TemporaryDirectory(prefix='af3-submission-test-') as profile, tempfile.TemporaryFile() as log:
             process = subprocess.Popen([
                 browser, '--headless=new', '--disable-gpu', '--no-first-run',
