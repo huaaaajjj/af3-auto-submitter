@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [图文使用指南](https://huaaaajjj.github.io/af3-auto-submitter/docs/tutorial/) · [版本记录](https://github.com/huaaaajjj/af3-auto-submitter/releases)
 
-本文记录 [v5.0.19 脚本](../af3-auto-submitter.user.js) 的文件格式、匹配规则和本地限制。下文区分脚本的本地限制和官网的导入限制。官网会单独校验上传内容和账号额度。
+本文记录 [v5.0.20 脚本](../af3-auto-submitter.user.js) 的文件格式、匹配规则和本地限制。下文区分脚本的本地限制和官网的导入限制。官网会单独校验上传内容和账号额度。
 
 ## 批次文件
 
@@ -54,7 +54,7 @@
 
 1. 优先读取所选目录自己的有效 `manifest.json`。如果没有清单，而且所选目录位于本页已打开批次的 `results/` 中（含该目录本身），则只读使用原批次清单。独立文件夹不借用无关清单。
 2. 优先将请求里的任务名与清单中的 `name` 精确匹配。没有精确匹配时，移除结果内部任务目录名末尾的 `_数字`，将目录名与原始标题分别转小写并去掉非英文字母、非数字字符。只能接受唯一候选。
-3. 同一 `job` 在不同 ZIP 中有互相冲突的任务名、序列或链数，或有多个匹配候选时，脚本停止生成报告。不同子目录中的同名 ZIP 可由相对路径 `source_zip` 区分。
+3. 同一 `job` 在不同 ZIP 中有互相冲突的任务名、序列、链类型或展开后的链数，或有多个匹配候选时，脚本停止生成报告。不同子目录中的同名 ZIP 可由相对路径 `source_zip` 区分。
 4. 汇总表先按清单顺序列出匹配任务，随后按 `job` 排列其余结果。无清单时按 `job` 排序。`in_fasta` 的 `yes` / `no` 只表示本地清单匹配情况，无清单时留空。提取操作不会修改预测记录。
 
 ### 怎样读表
@@ -67,13 +67,23 @@
 | `*_scores_best.csv` | 对应 ZIP 旁。包内各任务的最佳模型，按分数降序 |
 | `*_scores_pairs.csv` | 对应 ZIP 旁。各模型的有向链对指标，排除同一条链与自身的组合 |
 
+`all_scores.csv`、`all_scores_all_models.csv` 和 `*_scores_best.csv` 都包含分数及按链字段。`n_chains` 和 `chain_ids` 来自汇总置信度 JSON，ID 列表保持原顺序；按链列名使用这些 ID，不假定只有 `A`、`B`。
+
 | 字段 | 来源与解释 |
 | --- | --- |
+| `n_chains`、`chain_ids` | 汇总 JSON 的实际链数及链 ID；ID 用分号连接 |
 | `iptm`、`ptm`、`ranking_score`、`fraction_disordered`、`has_clash` | 官网结果 JSON 中的模型级字段 |
+| `chain_sequence_ID`、`chain_length_ID` | 每条输出链的序列字符串及整数链长（字符数），按 ID 对齐已知请求链。配体、离子、额外糖链或缺少请求时，对应字段留空 |
 | `chain_iptm_*`、`chain_ptm_*` | 按链 ID 展开的每链字段 |
-| `pair_iptm_*`、`pair_pae_min_*` | 按链对展开的非对角项。`interface_iptm` 只取第 1、2 条链的 `[0][1]` 项 |
+| `pair_iptm_*`、`pair_pae_min_*` | 按链 ID 展开的有向链对非对角项 |
+| `interface_iptm` | 仅双链时取原 JSON 的 `chain_pair_iptm[0][1]`；单链或三链及以上留空。多链接口使用官网 `iptm` 和有向 `pair_*`，不另造聚合值 |
 | `n_tokens`、`n_atoms`、`plddt_mean`、`plddt_min`、`pae_inter_min`、`pae_inter_mean` | 详细数据中的 token 数、原子数、原子 pLDDT 及跨链 token PAE 统计。缺详细数据时留空 |
-| `long_peptide`、`short_peptide`、`receptor_len`、`peptide`、`peptide_len` | 按请求中的前两条序列取值，不按长度重排，字段名不代表已判定生物学角色 |
+| `long_peptide`、`long_peptide_len`、`short_peptide`、`short_peptide_len` | 仅单/双链兼容，按请求展开后第 1、2 条链取值，不按长度重排，不判定生物学角色。三链及以上全部留空 |
+| `receptor_len`、`peptide`、`peptide_len` | 汇总表中的旧字段别名，分别对应 `long_peptide_len`、`short_peptide`、`short_peptide_len`；三链及以上全部留空 |
+
+任务请求必须是 AlphaFold Server 的单任务数组。每个实体需且仅需一个 `proteinChain`、`rnaSequence`、`dnaSequence`、`ion` 或 `ligand` 对象。`count` 缺省为 `1`，显式 `null` 无效；须为正安全整数，跨所有类型展开后最多 100 条链。三类序列必须是最多 100,000 字符的字符串；配体和离子没有序列。按请求顺序连续生成官网 mmCIF 链 ID：第 1、26、27、28、100 条链分别为 `A`、`Z`、`AA`、`BA`、`VC`，不是 Excel 的列号规则。
+
+序列按生成的 ID 对齐汇总 JSON，而不是照汇总数组的下标分配。请求存在时，所有展开的请求链 ID 必须出现在汇总中，否则停止提取，不写报告。服务端可生成不在顶层请求中的额外链（例如糖链）；这些链仍保留官网分数及链对指标，但序列和链长留空。缺少请求仍导出指标，序列和 `chain_length_ID` 留空。缺失链长不以 `0` 代替；仅旧单/双链兼容字段的缺失序列长度可能保留 `0`。
 
 CSV 使用带 BOM 的 UTF-8 和 CRLF 换行。缺失值留空。文本中的逗号、引号和换行会转义。可能被电子表格当作公式的文本前会加单引号。原始序列可能出现在报告中，分享前请检查内容。
 
@@ -84,6 +94,8 @@ CSV 使用带 BOM 的 UTF-8 和 CRLF 换行。缺失值留空。文本中的逗�
 每包完成后，`DEBUG` 日志列出总耗时、文件读取次数和耗时、解压和校验耗时、JSON 解码和解析耗时、统计耗时，以及解析时是否检测到页面在后台。读取次数按脚本发起的文件分段读取计数。总耗时还包括目录检查和任务调度等开销，可能大于各项之和。
 
 勾选「跳过已解析的 ZIP」后，确认写入时会在所选目录保存 `.af3-zip-parse-cache.json`（最多 128 MiB）。以后勾选该项并选同一目录时，按 ZIP 的相对路径、大小和修改时间复用已解析记录；新包、变动的包或无法复用缓存的包照常解析。汇总仍使用现有 ZIP 和当前清单，删除 ZIP 后旧记录不会计入。此前未启用缓存导出的 CSV 不作为缓存。取消勾选可强制重解析。如果替换 ZIP 时保留了原大小和修改时间，请删除缓存后再勾选，以免后续复用旧记录。缓存留在本地，可能含原始序列，分享目录前请检查。
+
+v5.0.20 将 ZIP 解析缓存格式升级为版本 `2`。启用缓存时，升级后的首次成功提取并确认写入会一次性重建旧缓存；`chain_ids` 与 `n_chains` 不符，或每链序列/链长字段无效的缓存记录会重新解析对应 ZIP。已有 CSV 和 ZIP 不会被删除，CSV 仍按确认的路径覆盖；该缓存选项仍需主动勾选。
 
 ### 支持范围与上限
 

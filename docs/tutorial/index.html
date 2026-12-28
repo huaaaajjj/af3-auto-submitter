@@ -36,7 +36,7 @@
     </nav>
     <article>
       <header id="daily" class="guide-intro">
-        <a class="version" href="https://github.com/huaaaajjj/af3-auto-submitter/releases">AF3 自动助手 · v5.0.19</a>
+        <a class="version" href="https://github.com/huaaaajjj/af3-auto-submitter/releases">AF3 自动助手 · v5.0.20</a>
         <h1>从 FASTA 到结果汇总</h1>
         <p class="intro">第一次使用时，先用示例文件生成本地批次，检查文件和任务数。这一步无需上传序列。</p>
         <p>已有官网草稿可直接看<a href="#submit">提交与重跑</a>。上次中断了，就从<a href="#resume">恢复进度</a>继续。已下载结果可直接<a href="#csv">提取 CSV</a>。</p>
@@ -192,7 +192,7 @@ GAVLIPFYWSTCMNQDEKRH</code></pre>
           <li>核对目录预览、ZIP 数量及清单关联情况，再确认读取。此时取消，脚本不会读取 ZIP 内容或写入报告。</li>
           <li>解析完成后，检查输出位置和即将覆盖的 CSV。确认写入，再看最终保存数量。原 ZIP、输入文件和清单保持不变。</li>
         </ol>
-        <p>第一次勾选并保存时会建立本地缓存。以后勾选该项并选择同一目录时，只重新解析新增或修改过的 ZIP；未变化的 ZIP 仍纳入汇总。</p>
+        <p>第一次勾选并保存时会建立本地缓存。以后勾选该项并选择同一目录时，只重新解析新增、修改过或缓存无法复用的 ZIP；未变化且缓存有效的 ZIP 仍纳入汇总。升级到 v5.0.20 后，启用缓存时首次成功提取并确认写入会一次性重建旧缓存，不会删除已有 CSV 或 ZIP；CSV 仍按预览覆盖。缓存仍需主动勾选，取消勾选可强制重解析。</p>
         <h3>先看哪张表？</h3>
         <p>假设你选择了 <code>results/</code>，里面有两个 ZIP，脚本会在这个目录下生成 3 张汇总表，在每个 ZIP 旁各生成 2 张表，共 7 个 CSV。</p>
         <dl class="pairs reports">
@@ -202,6 +202,9 @@ GAVLIPFYWSTCMNQDEKRH</code></pre>
           <dt><code>*_scores_best.csv</code></dt><dd>单个 ZIP 内每个任务的最佳模型。</dd>
           <dt><code>*_scores_pairs.csv</code></dt><dd>单个 ZIP 内各模型的有向链对指标。</dd>
         </dl>
+        <p><code>all_scores.csv</code>、<code>all_scores_all_models.csv</code> 和 <code>*_scores_best.csv</code> 都按汇总 JSON 的链 ID 导出 <code>chain_sequence_ID</code> 与 <code>chain_length_ID</code>。请求中的 <code>count</code> 按原顺序展开成独立链；配体、离子、额外糖链或缺少任务请求时，对应的序列与按链长度留空，不用 <code>0</code> 代替缺失值。请求链 ID 必须存在于汇总中，但输出可包含服务端生成的额外链，这些链仍保留分数与链对指标。</p>
+        <p><code>long_peptide</code> / <code>short_peptide</code> 及长度、汇总表的 <code>receptor_len</code> / <code>peptide</code> / <code>peptide_len</code> 只保留单/双链兼容，按原请求顺序取值，不按长度排序；三链及以上全部留空。</p>
+        <p><code>interface_iptm</code> 仅双链时取原 JSON 的 <code>chain_pair_iptm[0][1]</code>，单链或三链及以上留空。多链接口请看官网 <code>iptm</code> 和有向 <code>pair_*</code>，不另造聚合分数。</p>
         <p class="notice"><strong>想查缺失任务？</strong> 直接选含有效 <code>manifest.json</code> 的批次目录，或先在本页打开原批次再选它的 <code>results/</code>。预览里应显示「已关联清单」。如果缺失数显示「—」，脚本无法判断结果是否齐全。</p>
         <p>ZIP 处理到 100% 后还要确认写入。中途停止时已保存的 CSV 会保留，请以最终计数为准。<a href="https://github.com/huaaaajjj/af3-auto-submitter/blob/main/docs/reference.md">查看匹配规则、指标含义与文件大小限制</a>。</p>
       </section>

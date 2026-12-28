@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AF3 Auto Submitter (huaaaajjj)
 // @namespace    https://github.com/huaaaajjj/af3-auto-submitter
-// @version      5.0.19
+// @version      5.0.20
 // @description  正式版：FASTA 分批保存与草稿导入、提交确认、按日期勾选官网下载、选择本地 ZIP 文件夹提取指标 CSV。
 // @author       Jiang Siyuan; huaaaajjj
 // @homepageURL  https://github.com/huaaaajjj/af3-auto-submitter
@@ -23,7 +23,7 @@
     'use strict';
 
     // --- 配置 ---
-    const SCRIPT_VERSION = '5.0.19';
+    const SCRIPT_VERSION = '5.0.20';
     // ponytail: keep v3 storage/DOM identifiers for upgrades; public releases use main.
     const CONTAINER_ID = 'af3-dev-panel';
     const PANEL_ROOT_ID = 'af3-dev-panel-root';
@@ -3873,7 +3873,7 @@
     const SCORE_CSV_LIMIT = 128 * 1024 * 1024;
     const SCORE_ROW_LIMIT = 100000;
     const SCORE_CACHE_NAME = '.af3-zip-parse-cache.json';
-    const SCORE_CACHE_VERSION = 1; // Bump when ZIP parsing or the cached row format changes.
+    const SCORE_CACHE_VERSION = 2; // Bump when ZIP parsing or the cached row format changes.
     const SCORE_SCALARS = ['iptm', 'ptm', 'ranking_score', 'fraction_disordered', 'has_clash'];
     const SCORE_STRUCTURE = ['n_tokens', 'n_atoms', 'plddt_mean', 'plddt_min', 'pae_inter_min', 'pae_inter_mean'];
     const SCORE_SINGLE_FIELDS = ['job', 'job_name', 'model', 'n_chains', 'chain_ids', 'long_peptide', 'long_peptide_len',
@@ -4149,19 +4149,41 @@
                 if (i !== j) row['pair_' + field.replace('chain_pair_', '') + '_' + ids[i] + '_' + ids[j]] = scoreRound(matrix[i]?.[j]);
             }
         }
-        row.interface_iptm = ids.length > 1 ? scoreRound(data.chain_pair_iptm?.[0]?.[1]) : '';
+        row.interface_iptm = ids.length === 2 ? scoreRound(data.chain_pair_iptm?.[0]?.[1]) : '';
         for (let i = 0; i < ids.length; i++) for (let j = 0; j < ids.length; j++) {
             if (i !== j && data.chain_pair_iptm?.[i]?.[j] !== undefined) pairs.push({ job: entry.job, model: entry.model,
                 chain_i: ids[i], chain_j: ids[j], pair_iptm: row['pair_iptm_' + ids[i] + '_' + ids[j]], pair_pae_min: row['pair_pae_min_' + ids[i] + '_' + ids[j]] });
         }
-        return { row, pairs };
+        return { row, pairs, ids };
+    }
+
+    function scoreRequest(entry, data) {
+        const object = value => value && typeof value === 'object' && !Array.isArray(value);
+        if (!Array.isArray(data) || data.length !== 1 || !object(data[0]) || !Array.isArray(data[0].sequences) ||
+            (data[0].name !== undefined && typeof data[0].name !== 'string')) throw scoreFail('scoreInvalidData', entry.name);
+        const chains = [];
+        for (const entity of data[0].sequences) {
+            if (!object(entity)) throw scoreFail('scoreInvalidData', entry.name);
+            const types = ['proteinChain', 'rnaSequence', 'dnaSequence', 'ion', 'ligand'].filter(type => type in entity);
+            if (types.length !== 1 || !object(entity[types[0]])) throw scoreFail('scoreInvalidData', entry.name);
+            const type = types[0], value = entity[type], polymer = type !== 'ion' && type !== 'ligand';
+            const sequence = polymer ? value.sequence : null, count = value.count === undefined ? 1 : value.count;
+            if ((polymer && (typeof sequence !== 'string' || sequence.length > 100000)) ||
+                !Number.isSafeInteger(count) || count < 1 || chains.length + count > 100) throw scoreFail('scoreInvalidData', entry.name);
+            for (let copy = 0; copy < count; copy++) {
+                // AlphaFold Server uses reverse-spreadsheet mmCIF IDs: A..Z, AA, BA, ...
+                let id = '';
+                for (let index = chains.length + 1; index > 0; index = Math.floor((index - 1) / 26)) id += String.fromCharCode(65 + (index - 1) % 26);
+                chains.push({ id, type, sequence });
+            }
+        }
+        return { name: data[0].name || entry.job, chains };
     }
 
     async function scoreReadArchive(file) {
         const timing = { reads: 0, readMs: 0, inflateMs: 0, jsonMs: 0, statsMs: 0, hidden: document.hidden };
         const read = scoreZipReader(file, timing), entries = await scoreZipEntries(file, read);
         const requests = new Map(), structures = new Map(), summaries = new Map();
-        const object = value => value && typeof value === 'object' && !Array.isArray(value);
         let pairCount = 0;
         for (const entry of entries) {
             await scoreCheckpoint();
@@ -4169,19 +4191,8 @@
             const started = performance.now();
             timing.hidden ||= document.hidden;
             if (entry.kind === 'job_request') {
-                if (requests.has(entry.job) || !Array.isArray(data) || data.length !== 1 || !object(data[0]) || !Array.isArray(data[0].sequences)) throw scoreFail('scoreInvalidData', entry.name);
-                const sequences = [];
-                for (const entity of data[0].sequences) {
-                    if (!object(entity)) throw scoreFail('scoreInvalidData', entry.name);
-                    for (const value of Object.values(entity)) {
-                        if (object(value) && 'sequence' in value) {
-                            if (typeof value.sequence !== 'string' || value.sequence.length > 100000) throw scoreFail('scoreInvalidData', entry.name);
-                            sequences.push(value.sequence);
-                        }
-                    }
-                }
-                if (data[0].name !== undefined && typeof data[0].name !== 'string') throw scoreFail('scoreInvalidData', entry.name);
-                requests.set(entry.job, { name: data[0].name || entry.job, sequences });
+                if (requests.has(entry.job)) throw scoreFail('scoreInvalidData', entry.name);
+                requests.set(entry.job, scoreRequest(entry, data));
             } else {
                 const key = JSON.stringify([entry.job, entry.model]);
                 if (!Number.isSafeInteger(entry.model)) throw scoreFail('scoreInvalidData', entry.name);
@@ -4203,11 +4214,19 @@
         const started = performance.now(), rows = [], pairs = [];
         for (const summary of [...summaries.values()].sort((a, b) => scoreCompare(a.name, b.name))) {
             await scoreCheckpoint();
-            const { row, key } = summary, request = requests.get(row.job), sequences = request?.sequences || [];
+            const { row, key, ids } = summary, request = requests.get(row.job), chains = new Map((request?.chains || []).map(chain => [chain.id, chain]));
+            // Attached glycans can add output-only chains; only requested IDs must be present.
+            if (request && (chains.size > ids.length || [...chains.keys()].some(id => !ids.includes(id)))) throw scoreFail('scoreInvalidData', summary.name);
+            for (const id of ids) {
+                const sequence = chains.get(id)?.sequence;
+                row['chain_sequence_' + id] = sequence ?? '';
+                row['chain_length_' + id] = typeof sequence === 'string' ? sequence.length : '';
+            }
+            const legacy = ids.length <= 2 ? request?.chains || [] : [];
             Object.assign(row, { job_name: request?.name || row.job,
-                long_peptide: sequences[0] || '', long_peptide_len: (sequences[0] || '').length,
-                short_peptide: sequences[1] || '', short_peptide_len: (sequences[1] || '').length,
-                _sequences: JSON.stringify(sequences) }, structures.get(key));
+                long_peptide: legacy[0]?.sequence || '', long_peptide_len: ids.length > 2 ? '' : (legacy[0]?.sequence || '').length,
+                short_peptide: legacy[1]?.sequence || '', short_peptide_len: ids.length > 2 ? '' : (legacy[1]?.sequence || '').length,
+                _sequences: JSON.stringify(request?.chains || []) }, structures.get(key));
             rows.push(row);
             pairs.push(...summary.pairs);
         }
@@ -4216,7 +4235,7 @@
     }
 
     function scoreFields(rows, base) {
-        return [...base, ...[...new Set(rows.flatMap(row => Object.keys(row).filter(key => /^(chain_iptm_|chain_ptm_|pair_)/.test(key))))].sort(scoreCompare), ...SCORE_STRUCTURE];
+        return [...base, ...[...new Set(rows.flatMap(row => Object.keys(row).filter(key => /^(chain_(?:iptm|ptm|sequence|length)_|pair_)/.test(key))))].sort(scoreCompare), ...SCORE_STRUCTURE];
     }
 
     function scoreCsv(rows, fields) {
@@ -4342,8 +4361,16 @@
             typeof row.job === 'string' && Number.isSafeInteger(row.model) && row.model >= 0 &&
             Object.values(row).every(value => typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value));
         if (!Array.isArray(rows) || !rows.length || rows.length > SCORE_ROW_LIMIT || !Array.isArray(pairs) || pairs.length > 1000000 ||
-            !rows.every(row => validRow(row) && typeof row.job_name === 'string' && typeof row._sequences === 'string' &&
-                Number.isSafeInteger(row.n_chains) && row.n_chains >= 1 && row.n_chains <= 100 && Number.isFinite(row.ranking_score)) ||
+            !rows.every(row => {
+                if (!validRow(row) || typeof row.job_name !== 'string' || typeof row._sequences !== 'string' || typeof row.chain_ids !== 'string' ||
+                    !Number.isSafeInteger(row.n_chains) || row.n_chains < 1 || row.n_chains > 100 || !Number.isFinite(row.ranking_score)) return false;
+                const ids = row.chain_ids.split(';');
+                return ids.length === row.n_chains && new Set(ids).size === ids.length && ids.every(id => {
+                    const sequence = row['chain_sequence_' + id], length = row['chain_length_' + id];
+                    return id && id.length <= 32 && !/[\x00-\x1f\x7f]/.test(id) && typeof sequence === 'string' &&
+                        ((length === '' && sequence === '') || (Number.isSafeInteger(length) && length >= 0 && length <= 100000 && length === sequence.length));
+                });
+            }) ||
             !pairs.every(row => validRow(row) && typeof row.chain_i === 'string' && typeof row.chain_j === 'string')) return null;
         return entry;
     }
